@@ -1,31 +1,1171 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title>Certification Tracker</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b5121b'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
-<style>
-  html, body { margin: 0; height: 100%; background: #f4f3f1; }
-  iframe { display: block; border: 0; width: 100%; height: 100%; }
-  #help { position: fixed; right: 10px; bottom: 8px; font: 12px system-ui, sans-serif; color: #666; background: rgba(255,255,255,.85); padding: 3px 8px; border-radius: 10px; text-decoration: none; }
-  #help:hover { color: #b5121b; }
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b5121b'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
+  <title>Certification Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+[hidden]{display:none!important}
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f4f2,#121315);--card:light-dark(#ffffff,#1c1e22);--ink:light-dark(#1b1d21,#ececea);
+  --muted:light-dark(#62656c,#a0a3a9);--line:light-dark(#e3e3df,#2e3136);--soft:light-dark(#f7f7f5,#24262b);
+  --red:#b3121b;--red-ink:light-dark(#9c0f17,#ff8a8f);--char:#1b1d21;
+  --bar:light-dark(#257de0,#338ced);--bar2:light-dark(#b6d5f8,#1757ac);
+  --good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d;--none:light-dark(#c9cac6,#4a4d53);
+  --good-ink:light-dark(#0a6b19,#6fdc80);--warn-ink:light-dark(#7a5300,#ffd27a);--serious-ink:light-dark(#9a3d10,#ffb38f);--crit-ink:light-dark(#a3181a,#ff8c8d);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.08;margin:0}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:22px}h3{font-size:18px}
+a{color:var(--red-ink)}
+button,select,input,textarea{font:inherit;color:inherit}
+.scroll{overflow-x:auto}
+.top{background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(16px,3vw,32px)}
+.brand{display:flex;align-items:center;gap:10px;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.2px}
+.mark{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#fff;color:var(--red);font-size:18px}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap;justify-content:flex-end}
+.role{background:#fff;color:var(--red);border-radius:99px;padding:2px 10px;font-weight:600}
+.nav{display:flex;gap:2px;background:var(--char);padding:0 clamp(8px,3vw,28px)}
+.nav button{flex:none;background:none;border:0;color:#c9cbd0;padding:12px 14px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent;font-weight:500}
+.nav button:hover{color:#fff}
+.nav button[aria-current=page]{color:#fff;border-bottom-color:#ff4b55}
+main{max-width:1240px;margin:0 auto;padding:24px clamp(16px,3vw,32px) 64px}
+.loading{color:var(--muted)}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+.sub{color:var(--muted);margin-top:6px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+.card>h2,.card>h3{margin-bottom:12px}
+.card .row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.card .row-head h2,.card .row-head h3{margin:0}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;text-align:left;cursor:pointer}
+.kpi:hover{border-color:var(--muted)}
+.kpi b{display:block;font:700 40px/1 "Barlow Condensed",sans-serif;margin:4px 0}
+.kpi span{color:var(--muted);font-size:13px}
+.kpi.crit b{color:var(--crit-ink)}.kpi.serious b{color:var(--serious-ink)}.kpi.warn b{color:var(--warn-ink)}
+.btn{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.danger{color:var(--crit-ink)}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.link{background:none;border:0;padding:0;color:var(--red-ink);cursor:pointer;text-align:left;font-weight:500}
+.link:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #ff4b55;outline-offset:2px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px}
+.filters label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.filters select,.filters input{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px;font-size:16px;color:var(--ink)}
+.filters input[type=search]{min-width:220px}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;color:var(--muted);text-align:left;font-weight:600;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.sortable{cursor:pointer}th.sortable:hover{color:var(--ink)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:1px 9px 1px 7px;font-size:12.5px;font-weight:600;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--none)}
+.chip.good{color:var(--good-ink)}.chip.good::before{background:var(--good)}
+.chip.warn{color:var(--warn-ink)}.chip.warn::before{background:var(--warn)}
+.chip.serious{color:var(--serious-ink)}.chip.serious::before{background:var(--serious)}
+.chip.crit{color:var(--crit-ink)}.chip.crit::before{background:var(--crit);border-radius:1px}
+.chip.info{color:var(--bar)}.chip.info::before{background:var(--bar)}
+.stack-bar{display:flex;height:14px;border-radius:4px;overflow:hidden;gap:2px;background:var(--card)}
+.stack-bar i{display:block;height:100%;cursor:pointer}
+.status-table td{border:0;padding:6px 6px}
+.status-table td:first-child{white-space:nowrap;font-weight:500}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.bars{display:grid;gap:7px}
+.bars .b{display:grid;grid-template-columns:minmax(90px,38%) 1fr 44px;gap:10px;align-items:center;font-size:13.5px}
+.bars .b>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .track{height:14px;background:var(--soft);border-radius:0 4px 4px 0}
+.bars .fill{height:100%;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}
+.bars .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.cols{display:flex;align-items:flex-end;gap:6px;height:180px;padding-top:10px;border-bottom:1px solid var(--line)}
+.cols .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;font-size:12px}
+.cols .c i{display:block;width:min(100%,38px);background:var(--bar);border-radius:4px 4px 0 0;min-height:2px}
+.cols .c b{font-weight:600;font-variant-numeric:tabular-nums}
+.col-labels{display:flex;gap:6px;font-size:12px;color:var(--muted)}.col-labels span{flex:1;text-align:center}
+.dl{display:grid;grid-template-columns:minmax(120px,40%) 1fr;gap:6px 12px;margin:0}
+.dl dt{color:var(--muted);font-size:13.5px}.dl dd{margin:0}
+.profile-top{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--red);border-radius:8px;padding:20px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start}
+.profile-top .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px;color:var(--muted);font-size:13px}
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:20}
+.modal[hidden]{display:none}
+.dialog{background:var(--card);border-radius:10px;width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px;border-top:6px solid var(--red)}
+.form{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin:16px 0}
+.form label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+.form label.wide{grid-column:1/-1}
+.form input,.form select,.form textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;font-size:16px;color:var(--ink);min-height:42px;width:100%}
+.form textarea{min-height:80px;resize:vertical}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.actions .left{margin-right:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--char);color:#fff;padding:10px 16px;border-radius:8px;z-index:30;max-width:calc(100% - 32px)}
+.toast.err{background:var(--crit)}
+.tip{position:fixed;z-index:40;background:var(--char);color:#fff;padding:6px 9px;border-radius:6px;font-size:12.5px;pointer-events:none;max-width:260px}
+.tip[hidden]{display:none}
+.demo-bar{background:#fff4d6;color:#4d3800;font-size:13.5px;padding:8px clamp(16px,3vw,32px);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.demo-bar select{font-size:14px;padding:4px 6px;border-radius:5px;border:1px solid #d9c27a;background:#fff;color:#4d3800}
+.note{font-size:12.5px;color:var(--muted);margin-top:10px}
+.next{min-width:170px;border-radius:8px;padding:14px 18px;background:var(--soft);display:grid;gap:2px;text-align:center}
+.next span{font-size:13px;color:var(--muted)}
+.next b{font:700 52px/1 "Barlow Condensed",sans-serif}
+.next.crit b{color:var(--crit-ink)}.next.serious b{color:var(--serious-ink)}.next.warn b{color:var(--warn-ink)}.next.good b{color:var(--good-ink)}
+.next.crit{box-shadow:inset 0 4px 0 var(--crit)}.next.serious{box-shadow:inset 0 4px 0 var(--serious)}.next.warn{box-shadow:inset 0 4px 0 var(--warn)}.next.good{box-shadow:inset 0 4px 0 var(--good)}
+.mini-kpis{display:flex;flex-wrap:wrap;gap:10px 28px}
+.mini-kpis div{display:grid}.mini-kpis b{font:700 28px/1.1 "Barlow Condensed",sans-serif}.mini-kpis span{font-size:12.5px;color:var(--muted)}
+.month-pick{display:flex;gap:6px;margin-bottom:12px;padding-bottom:4px}
+.month-pick .btn{flex:none;min-width:52px}
+.btn[aria-pressed=true]{background:var(--char);border-color:var(--char);color:#fff}
+.steps{margin:0;padding-left:20px;display:grid;gap:6px}
+.drop{display:grid;place-items:center;gap:4px;border:2px dashed var(--line);border-radius:8px;padding:28px 16px;cursor:pointer;text-align:center}
+.drop:hover,.drop:focus-within{border-color:var(--red)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop b{color:var(--red-ink);font-size:17px}.drop span{color:var(--muted);font-size:13px}
+.warnbox{background:light-dark(#fff4d6,#3a2f10);border-left:4px solid var(--warn);padding:10px 12px;border-radius:4px;margin:14px 0 0}
+.pick{width:100%;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:38px;font-size:15px;color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.brand{font-size:19px}}
+@media print{.top,.nav,.demo-bar,.btn,.filters{display:none!important}body{background:#fff}.card{border-color:#ccc}}
+@media (prefers-reduced-motion:no-preference){.fill,.cols i{transition:width .25s,height .25s}}
 </style>
+<style>
+#signin{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:var(--bg,#f4f3f1)}
+#signin[hidden]{display:none}
+.signin-card{max-width:420px;width:100%;background:var(--card,#fff);border-top:6px solid #b3121b;border-radius:8px;padding:28px;box-shadow:0 1px 3px #0002;text-align:center}
+.signin-card .mark{background:var(--red,#b3121b);color:#fff}
+.signin-card .brand{justify-content:center;font-size:26px;margin-bottom:10px;color:inherit}
+#signin-btn{display:flex;justify-content:center;margin:18px 0 6px;min-height:44px}
+#signin-err{display:block;text-align:left;white-space:normal;margin-top:12px}
+.who .signout{font-size:13px;color:inherit;opacity:.85;text-decoration:underline}
+</style>
+
 </head>
 <body>
-<!-- ======================================================================
-     Paste your web app link (the one ending in /exec) between the quotes.
-     ====================================================================== -->
+  <header class="top">
+    <div class="brand"><span class="mark">✚</span><span>Certification Tracker</span></div>
+    <div id="who" class="who"></div>
+  </header>
+  <nav id="nav" class="nav scroll"></nav>
+  <main id="main"><p class="loading">Loading the roster…</p></main>
+  <div id="modal" class="modal" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <div id="tip" class="tip" hidden></div>
+  <script src="config.js"></script>
 <script>
-  const APP_URL = 'https://script.google.com/macros/s/AKfycbyeAXLo9UDBKlrkoDeohrRDidXWOd85rHm25bHwJQm_6MlNAjW3iu31S70WhTUmRbJj/exec?view=readonly';
+// ===========================================================================
+// GitHub page only: "Sign in with Google", then call Code.gs (doPost) over HTTPS.
+// The ID token is kept in this browser tab only (sessionStorage) and expires in an hour.
+// ===========================================================================
+(() => {
+  const CFG = window.TRACKER_CONFIG || {};
+  const setupErr = !CFG.clientId || !CFG.apiUrl ? 'Setup: config.js is missing or incomplete in the GitHub repo (it needs clientId and apiUrl).' : '';
+  const KEY = 'tracker_idt';
+  let token = sessionStorage.getItem(KEY) || '';
+  let waiting = [];          // calls waiting for sign-in
+  let gisReady = null;
+
+  const box = document.createElement('div');
+  box.id = 'signin';
+  box.hidden = true;
+  box.innerHTML = `<div class="signin-card"><div class="brand"><span class="mark">✚</span><span>Certification Tracker</span></div>
+    <p id="signin-msg">Sign in with the Google account your department added to the tracker.</p>
+    <div id="signin-btn"></div><p id="signin-err" class="chip crit" hidden></p></div>`;
+  document.body.appendChild(box);
+
+  const payload = t => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } };
+  const fresh = t => t && (payload(t).exp || 0) * 1000 > Date.now() + 60000;
+
+  function loadGis() {
+    return gisReady = gisReady || new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = () => {
+        google.accounts.id.initialize({ client_id: CFG.clientId, callback: r => signedIn(r.credential), auto_select: true, use_fedcm_for_prompt: true });
+        res();
+      };
+      s.onerror = () => rej(new Error("Couldn't reach Google sign-in. Check the internet connection and reload."));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function showSignIn(msg, err) {
+    document.getElementById('main').innerHTML = '';
+    box.hidden = false;
+    document.getElementById('signin-msg').textContent = msg || 'Sign in with the Google account your department added to the tracker.';
+    const e = document.getElementById('signin-err'); e.hidden = !err; e.textContent = err || '';
+    try {
+      await loadGis();
+      const b = document.getElementById('signin-btn'); b.innerHTML = '';
+      google.accounts.id.renderButton(b, { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill' });
+      if (!err) google.accounts.id.prompt();
+    } catch (x) { e.hidden = false; e.textContent = x.message; }
+  }
+
+  function signedIn(t) {
+    token = t; sessionStorage.setItem(KEY, t);
+    box.hidden = true;
+    const w = waiting; waiting = [];
+    w.forEach(f => f());
+  }
+
+  function needSignIn(msg, err) {
+    token = ''; sessionStorage.removeItem(KEY);
+    showSignIn(msg, err);
+    return new Promise(res => waiting.push(res));
+  }
+
+  async function post(fn, args) {
+    const r = await fetch(CFG.apiUrl, { method: 'POST', redirect: 'follow', body: JSON.stringify({ fn, args, token }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+    if (!r.ok) throw new Error('The tracker server did not answer (' + r.status + '). Try again in a minute.');
+    return r.json();
+  }
+
+  async function call(fn, args) {
+    for (let tries = 0; tries < 3; tries++) {
+      if (setupErr) throw new Error(setupErr);
+      if (!fresh(token)) await needSignIn();
+      const out = await post(fn, args);
+      if (out.ok) return out.result;
+      if (out.code === 'AUTH') { await needSignIn('Your sign-in expired. Please sign in again.'); continue; }
+      if (out.code === 'DENIED') {
+        if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+        await needSignIn('', `${out.email} is not on this tracker's approved list. Ask the tracker's owner to add it, or sign in with a different Google account.`);
+        continue;
+      }
+      throw new Error(out.error || 'Something went wrong.');
+    }
+    throw new Error('Could not sign in.');
+  }
+
+  function signOut() {
+    if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+    sessionStorage.removeItem(KEY);
+    location.reload();
+  }
+
+  window.TrackerAPI = { call, signOut };
+})();
+</script>
+<script>
+{
+// ===========================================================================
+// Talking to the server. On the GitHub page, window.TrackerAPI signs the person in
+// with Google and calls Code.gs over HTTPS. Inside Apps Script it uses google.script.run.
+// The demo page supplies window.MockAPI with the same functions.
+// ===========================================================================
+const api = (fn, ...args) => {
+  if (window.TrackerAPI) return window.TrackerAPI.call(fn, args);
+  if (window.google && google.script && google.script.run) {
+    return new Promise((res, rej) => google.script.run
+      .withSuccessHandler(res).withFailureHandler(e => rej(e && e.message ? e : new Error(String(e))))[fn](...args));
+  }
+  return window.MockAPI[fn](...args);
+};
+
+// ===========================================================================
+// Constants
+// ===========================================================================
+const REQ = ['DOP', 'Instructor I', 'Officer I', 'HazMat Tech', 'ISO'];
+const EXP_ORDER = ['Expired', 'Due in 30', 'Due in 60', 'Due in 90', 'Current'];
+const EXP_COLOR = { 'Expired': 'var(--crit)', 'Due in 30': 'var(--serious)', 'Due in 60': 'var(--warn)', 'Due in 90': '#fde08a', 'Current': 'var(--good)' };
+const NEED_ORDER = ['Test window expired', 'Needs', 'Course done - needs exam', 'Test scheduled', 'Completed'];
+const NEED_COLOR = { 'Test window expired': 'var(--crit)', 'Needs': 'var(--warn)', 'Course done - needs exam': 'var(--bar2)', 'Test scheduled': 'var(--bar)', 'Completed': 'var(--good)' };
+const FF_ORDER = ['Basic', 'Intermediate', 'Advanced', 'Master'];
+/** TCFP upgrade rule: years of fire service (from FF Service Start) needed for each level. Master also needs 60 college hours or a degree. */
+const FF_YEARS = { Intermediate: 4, Advanced: 8, Master: 12 };
+const addYears = (s, n) => { const d = pd(s); if (!d) return ''; d.setFullYear(d.getFullYear() + n); return iso(d); };
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const collegeOk = p => { const v = String(p['College for Master'] || '').trim();
+  return /^(y|yes|n\/a)/i.test(v) || /(associate|bachelor|master|doctor|degree|\d+ ?(college )?hours)/i.test(v) ? true : /^no?\b/i.test(v) ? false : null; };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+const VIEWS = [
+  ['dashboard', 'Dashboard'], ['people', 'People'], ['countdown', 'Expiration countdown'], ['upgrades', 'FF upgrades'], ['lists', 'Lists'],
+  ['stats', 'Stats'], ['report', 'Monthly report'], ['import', 'Upload Vector report', true]
+];
+const COUNT_COLS = [['EMT license', 'EMT Expires', 'EMT Status'], ['CPR card', 'CPR Expires', 'CPR Status'],
+  ['Field examiner', 'FE Expires', 'FE Status'], ['EMS instructor', 'EI Expires', 'EI Status'], ["Driver's license", 'DL Expires', 'DL Status']];
+/** TCFP Field Examiner: tracked for everyone, required for Engineer and above. */
+const FE = 'TCFP Field Examiner';
+const feRequired = p => !/^(firefighter|paramedic)?$/i.test(String(p.Rank || '').trim());
+/** Common EMS and fire certifications offered in the Add certification forms (any other name can be typed in). */
+const EMS_CERTS = ['EMS Instructor', 'EMS Course Coordinator', 'ACLS', 'ACLS Instructor', 'PALS', 'PALS Instructor', 'BLS Instructor', 'PHTLS', 'PHTLS Instructor',
+  'ITLS', 'AMLS', 'PEPP', 'NRP', 'TCCC', 'GEMS', 'EPC', 'Critical Care Paramedic (CCP-C)', 'Flight Paramedic (FP-C)', 'Tactical Paramedic (TP-C)', 'Community Paramedic (CP-C)',
+  'NREMT', 'Stop the Bleed Instructor'];
+/** TCFP certs all renew together, so their expiration dates are not shown (Field Examiner is its own credential and still is). */
+const noDate = r => r.Credential === 'TCFP Cert';
+const WATCH = ['EMT Status', 'CPR Status', 'FE Status', 'EI Status', 'DL Status'];
+const VECTOR_CAT = 'Vector total (not broken out)';
+
+/** Lists page tabs: which columns show and what can be filtered. */
+const LISTS = {
+  'Expirations': { cols: ['Name', 'Credential', 'Detail', 'Expires', 'Days Left', 'Status'], filters: ['Credential', 'Status'], sort: ['Expires', 1] },
+  'Training Needs': { cols: ['Name', 'Rank', 'Course', 'Status', 'TCFP Test Deadline', 'Notes'], filters: ['Course', 'Status'], sort: ['Name', 1] },
+  'Training Log': { cols: ['Date', 'Name', 'Class or Topic', 'Category', 'Hours'], filters: ['Category'], sort: ['Date', -1] },
+  'Certs Obtained': { cols: ['Date', 'Name', 'Certification or Credential', 'Issued By', 'Expires'], filters: ['Type', 'Issued By'], sort: ['Date', -1] },
+  'Classes Given': { cols: ['Date', 'Class Name', 'Instructor', 'Category', 'Hours', 'Students', 'Cert Class'], filters: ['Category', 'Cert Class'], sort: ['Date', -1] },
+  'Vector Tags': { cols: ['Period End', 'Name', 'Tag', 'Completions', 'Hours'], filters: ['Tag', 'Period End'], sort: ['Period End', -1] }
+};
+
+/** Edit forms: [column, type, list-or-options, wide?]. Server double-checks what may be written. */
+const FORMS = {
+  'People': [['Last', 'text'], ['First', 'text'], ['Middle', 'text'], ['Rank', 'select', 'ranks'], ['Badge Number', 'text'],
+    ['Hire Date', 'date'], ['EMT Level', 'select', 'emtLevels'], ['EMT License Number', 'text'], ['TCFP FF Level', 'select', 'ffLevels'],
+    ['FF Service Start', 'date'], ['Shift', 'select', 'shifts'], ['Operations or Admin', 'select', 'ops'], ['Work Location', 'select', 'locations'],
+    ['Education (if not in survey)', 'select', 'education'], ['College for Master', 'text'], ['Notes', 'textarea']],
+  'Expirations': [['Person ID', 'person'], ['Credential', 'combo', 'credentials', 0, 'Credential (pick or type)'], ['Detail', 'text'], ['Expires', 'date'], ['Source', 'text'], ['Notes', 'textarea']],
+  'Training Needs': [['Person ID', 'person'], ['Course', 'select', 'courses'], ['Status', 'select', 'needStatuses'], ['Notes', 'textarea']],
+  'Training Log': [['Date', 'date'], ['Person ID', 'person'], ['Class or Topic', 'text', null, 1], ['Category', 'select', 'categories'], ['Hours', 'number'], ['Notes', 'textarea']],
+  'Certs Obtained': [['Date', 'date'], ['Person ID', 'person'], ['Certification or Credential', 'combo', 'certNames', 1, 'Certification or credential (pick or type)'], ['Type', 'select', 'certTypes'], ['Issued By', 'text'], ['Expires', 'date'], ['Notes', 'textarea']],
+  'Classes Given': [['Date', 'date'], ['Class Name', 'text', null, 1], ['Instructor ID', 'person'], ['Category', 'select', 'categories'], ['Hours', 'number'], ['Students', 'number'], ['Cert Class', 'select', ['Yes', 'No'], 0, 'TCFP certification class?'], ['Notes', 'textarea']],
+  'PD Survey': [['Person ID', 'person'], ['Survey Date', 'date'], ['Primary Career Track', 'text', null, 1], ['Secondary Career Track', 'text', null, 1],
+    ['Education Level', 'select', 'education'], ['Field of Study', 'text'], ['Current Education', 'text'], ['College', 'text'],
+    ['Desired Conferences', 'textarea'], ['Outside Training and Conferences', 'textarea'], ['TCFP Certs Self Reported', 'textarea'], ['Additional Comments', 'textarea']]
+};
+const KEY = t => t === 'People' ? 'Person ID' : 'Record ID';
+
+// ===========================================================================
+// State
+// ===========================================================================
+const S = { data: null, view: 'dashboard', person: null, list: 'Expirations', lf: {}, q: '', page: 0, sort: null,
+  pf: { q: '', Rank: '', Shift: '', 'Work Location': '', flag: '' }, sf: { Rank: '', Shift: '', 'Operations or Admin': '', 'Work Location': '' },
+  year: null, month: null, cd: { q: '', shift: '', col: '', within: '' }, up: { q: '', next: '', within: '' }, imp: null, impErr: '', allLog: false };
+let D = null; // indexed data
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+const fd = s => { const d = pd(s); return d ? `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}` : esc(s || ''); };
+const isEditor = () => S.data && S.data.user.role === 'Editor';
+const uniq = a => [...new Set(a.filter(x => x !== '' && x != null).map(String))].sort();
+const count = (arr, f) => arr.reduce((m, x) => { const k = f(x); if (k !== null && k !== undefined) m[k] = (m[k] || 0) + 1; return m; }, {});
+const fmtN = n => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
+
+function chipClass(s) {
+  s = String(s || '');
+  if (/^(Expired|Test window expired)$/.test(s)) return 'crit';
+  if (s === 'Due in 30') return 'serious';
+  if (/^(Due in 60|Due in 90|Needs)$/.test(s)) return 'warn';
+  if (/^(Current|Completed)$/.test(s)) return 'good';
+  if (/^(Test scheduled|Course done - needs exam)$/.test(s)) return 'info';
+  return '';
+}
+/** Days from the as-of date to a yyyy-mm-dd date (negative = overdue). */
+const daysTo = s => { const d = pd(s); return d ? Math.round((d - D.asOf) / 864e5) : null; };
+const cdText = n => n == null ? '' : n < 0 ? `${-n} day${n === -1 ? '' : 's'} overdue` : n === 0 ? 'Today' : `${n} day${n === 1 ? '' : 's'}`;
+const cdClass = n => n == null ? '' : n < 0 ? 'crit' : n <= 30 ? 'serious' : n <= 90 ? 'warn' : 'good';
+const countdown = s => { const n = daysTo(s); return n == null ? '<span class="chip">No date</span>' : `<span class="chip ${cdClass(n)}">${cdText(n)}</span>`; };
+/** A certification counts as an upgrade if its Type says so, or its name is a higher level (II, 3, Advanced...). */
+const isUpgrade = r => /upgrade/i.test(r.Type || '') || /\b(II|III|IV|[234])\b|\b(INST|OFF|FI|INSP)[234]\b|Intermediate|Advanced|Master/i.test(r['Certification or Credential'] || '');
+const isTCFPClass = r => /^y/i.test(r['Cert Class'] || '');
+const chip = s => s ? `<span class="chip ${chipClass(s)}">${esc(s)}</span>` : '<span class="chip">Not set</span>';
+
+// ===========================================================================
+// Load + index
+// ===========================================================================
+async function load() {
+  try {
+    // A link ending in ?view=readonly (used by the GitHub page) always opens view-only, even for Editors.
+    // Real permissions are still the App Users roles; this only hides the edit buttons.
+    const gsu = window.google && google.script && google.script.url;
+    S.readOnly = window.TrackerAPI ? new URLSearchParams(location.search).get('view') === 'readonly'
+      : gsu ? await new Promise(r => gsu.getLocation(l => r(((l && l.parameter) || {}).view === 'readonly'))) : false;
+    setData(await api('getData'));
+    index();
+    renderWho();
+    render();
+  } catch (e) {
+    $('#main').innerHTML = `<div class="card"><h2>Couldn't load the tracker</h2><p>${esc(e.message)}</p></div>`;
+  }
+}
+
+function index() {
+  const t = S.data.tables, st = S.data.settings;
+  const people = t['People'].slice().sort((a, b) => String(a['Display Name']).localeCompare(String(b['Display Name'])));
+  const byId = Object.fromEntries(people.map(p => [p['Person ID'], p]));
+  const by = (rows, k = 'Person ID') => rows.reduce((m, r) => ((m[r[k]] = m[r[k]] || []).push(r), m), {});
+  const asOf = pd(st.asOf) || new Date();
+  const w = st.windows || [30, 60, 90];
+  const status = d => { const n = Math.round((pd(d) - asOf) / 864e5); return n < 0 ? 'Expired' : n <= w[0] ? 'Due in 30' : n <= w[1] ? 'Due in 60' : n <= w[2] ? 'Due in 90' : 'Current'; };
+  // Latest date per person for each counted credential, straight from the Expirations rows (the same rows the profile shows),
+  // so the countdown page, dashboard and profile always agree even if the Sheet's People formulas are stale or overwritten.
+  const latest = {}, CRED = { 'emt license': 'EMT', 'cpr': 'CPR', "driver's license": 'DL' };
+  t['Expirations'].forEach(r => {
+    const c = String(r.Credential || '').trim(), k = c === FE ? 'FE' : /^ems instructor/i.test(c) ? 'EI' : CRED[c.toLowerCase()];
+    if (!k || !pd(r.Expires)) return;
+    const m = latest[r['Person ID']] = latest[r['Person ID']] || {};
+    if (!m[k] || r.Expires > m[k]) m[k] = r.Expires;
+  });
+  const feBy = Object.fromEntries(Object.entries(latest).filter(([, m]) => m.FE).map(([id, m]) => [id, m.FE]));
+  people.forEach(p => {
+    const m = latest[p['Person ID']] || {};
+    [['EMT', 'Missing'], ['CPR', 'Missing'], ['EI', 'Not held'], ['DL', 'Not tracked']].forEach(([k, none]) => {
+      p[k + ' Expires'] = m[k] || '';
+      p[k + ' Status'] = m[k] ? status(m[k]) : none;
+    });
+    p['FE Expires'] = feBy[p['Person ID']] || '';
+    p['FE Status'] = p['FE Expires'] ? status(p['FE Expires']) : feRequired(p) ? 'Missing' : 'Not required';
+    const hd = pd(p['Hire Date']);
+    p._years = hd ? (asOf - hd) / 3.15576e10 : null;
+    p._req = REQ.filter(c => p[c]);
+    p._reqDone = p._req.filter(c => p[c] === 'Completed').length;
+    p._exp = ['EMT Status', 'CPR Status', 'FE Status'].some(k => p[k] === 'Expired');
+    p._due = WATCH.some(k => /^Due in/.test(p[k]));
+    // FF upgrade countdown, worked out from the current level + FF Service Start (always up to date after an edit)
+    const lvl = FF_ORDER.indexOf(p['TCFP FF Level']), nxt = lvl >= 0 && lvl < 3 ? FF_ORDER[lvl + 1] : '';
+    p._ffNext = nxt;
+    p._ffElig = nxt && p['FF Service Start'] ? addYears(p['FF Service Start'], FF_YEARS[nxt]) : '';
+    p._ffCollege = nxt === 'Master' ? collegeOk(p) : null;
+    p._next = COUNT_COLS.map(([l, d]) => [l, p[d]]).filter(x => pd(x[1])).sort((a, b) => String(a[1]).localeCompare(b[1]))[0] || null;
+  });
+  const lists = Object.assign({}, st.lists);
+  lists.ranks = uniq([...(lists.ranks || []), ...people.map(p => p.Rank)]);
+  lists.emtLevels = uniq(people.map(p => p['EMT Level']));
+  lists.ffLevels = FF_ORDER;
+  lists.credentials = uniq(['EMT License', 'CPR', "Driver's License", FE, 'TCFP Cert', 'TCFP Test', ...EMS_CERTS, ...t['Expirations'].map(r => r.Credential)]);
+  lists.certNames = uniq([...EMS_CERTS, ...t['Certs Obtained'].map(r => r['Certification or Credential'])]).sort();
+  lists.courses = uniq([...REQ, ...t['Training Needs'].map(r => r.Course)]);
+  lists.needStatuses = uniq([...NEED_ORDER, 'Optional', ...t['Training Needs'].map(r => r.Status)]);
+  lists.categories = uniq([...(lists.categories || []), ...t['Training Log'].map(r => r.Category)]);
+  lists.certTypes = uniq(['Certification', 'Credential', 'Upgrade', ...t['Certs Obtained'].map(r => r.Type)]);
+  D = { people, byId, asOf, lists,
+    exp: by(t['Expirations']), needs: by(t['Training Needs']), log: by(t['Training Log']),
+    certs: by(t['Certs Obtained']), survey: by(t['PD Survey']), tags: by(t['Vector Tags'] || []) };
+}
+
+function renderWho() {
+  const u = S.data.user;
+  $('#who').innerHTML = `<span>${esc(u.name)}</span><span class="role">${u.readOnlyLink ? 'View only' : esc(u.role)}</span>`
+    + (window.TrackerAPI ? '<button class="link signout" data-signout>Sign out</button>' : '');
+}
+
+// ===========================================================================
+// Router
+// ===========================================================================
+function go(view, extra = {}) {
+  Object.assign(S, { view }, extra);
+  render();
+  window.scrollTo(0, 0);
+}
+
+function render() {
+  $('#nav').innerHTML = VIEWS.filter(v => !v[2] || isEditor()).map(([k, l]) =>
+    `<button data-go="${k}" ${S.view === k || (S.view === 'person' && k === 'people') ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  if (!D) return;
+  const v = { dashboard: vDashboard, people: vPeople, person: vPerson, countdown: vCountdown, upgrades: vUpgrades, lists: vLists, stats: vStats, report: vReport, import: vImport }[S.view] || vDashboard;
+  $('#main').innerHTML = v();
+}
+
+// ===========================================================================
+// Shared pieces
+// ===========================================================================
+function bars(counts, order, onClick) {
+  const keys = order || Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const max = Math.max(1, ...keys.map(k => counts[k] || 0));
+  const total = keys.reduce((s, k) => s + (counts[k] || 0), 0) || 1;
+  if (!keys.length) return '<p class="empty">Nothing to show for this filter.</p>';
+  return `<div class="bars">${keys.map(k => {
+    const n = counts[k] || 0;
+    return `<div class="b" ${onClick ? `data-act="${onClick}" data-k="${esc(k)}" style="cursor:pointer"` : ''} data-tip="${esc(k)}: ${n} (${Math.round(n / total * 100)}%)">
+      <span>${esc(k)}</span><div class="track"><div class="fill" style="width:${n / max * 100}%"></div></div><span class="v">${n}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function stacked(counts, order, colors, act, rowKey) {
+  const total = order.reduce((s, k) => s + (counts[k] || 0), 0);
+  if (!total) return '<div class="stack-bar"></div>';
+  return `<div class="stack-bar">${order.filter(k => counts[k]).map(k =>
+    `<i style="flex:${counts[k]};background:${colors[k] || 'var(--none)'}" data-tip="${esc(k)}: ${counts[k]} of ${total}"
+      ${act ? `data-act="${act}" data-row="${esc(rowKey)}" data-k="${esc(k)}"` : ''}></i>`).join('')}</div>`;
+}
+
+function legend(order, colors) {
+  return `<div class="legend">${order.map(k => `<span><i style="background:${colors[k] || 'var(--none)'}"></i>${esc(k)}</span>`).join('')}</div>`;
+}
+
+const personLink = id => {
+  const p = D.byId[id];
+  return p ? `<button class="link" data-person="${esc(id)}">${esc(p['Display Name'])}</button>` : esc(id || '');
+};
+
+// ===========================================================================
+// Dashboard
+// ===========================================================================
+const CRED_ROWS = [
+  ['EMT license', 'EMT Status', 'Missing'], ['CPR card', 'CPR Status', 'Missing'],
+  ['TCFP field examiner', 'FE Status', 'Missing', ['Not required']], ['EMS instructor', 'EI Status', 'Not held'], ["Driver's license", 'DL Status', 'Not tracked']
+];
+
+function vDashboard() {
+  const P = D.people;
+  const expired = P.filter(p => p._exp).length;
+  const due30 = P.filter(p => WATCH.some(k => p[k] === 'Due in 30')).length;
+  const due90 = P.filter(p => p._due).length;
+  const open = P.reduce((s, p) => s + p._req.length - p._reqDone, 0);
+  const upcoming = S.data.tables['Expirations']
+    .filter(r => r['Status'] !== 'Current' && r.Credential !== 'TCFP Cert' && pd(r.Expires) && D.byId[r['Person ID']])
+    .sort((a, b) => String(a.Expires).localeCompare(String(b.Expires))).slice(0, 14);
+  const allExp = Object.assign({}, EXP_COLOR);
+
+  return `
+  <div class="head"><div><h1>${expired ? `${expired} ${expired === 1 ? 'person has' : 'people have'} an expired credential` : 'Everyone is current'}</h1>
+    <p class="sub">As of ${fd(S.data.settings.asOf)} · ${P.length} people on the roster</p></div></div>
+  <div class="kpis">
+    <button class="kpi crit" data-flag="expired"><span>People with something expired</span><b>${expired}</b><span>EMT, CPR or field examiner</span></button>
+    <button class="kpi serious" data-flag="due30"><span>Due in the next 30 days</span><b>${due30}</b><span>people</span></button>
+    <button class="kpi warn" data-flag="due"><span>Due in the next 90 days</span><b>${due90}</b><span>people</span></button>
+    <button class="kpi" data-go="lists" data-list="Training Needs"><span>Required courses still open</span><b>${open}</b><span>DOP, Instructor I, Officer I, HazMat, ISO</span></button>
+  </div>
+  <div class="grid two">
+    <section class="card"><h2>Expiration status</h2>
+      <table class="status-table"><tbody>${CRED_ROWS.map(([label, col, miss, extra = []]) => {
+        const c = count(P, p => p[col] || miss);
+        const order = [...EXP_ORDER, miss, ...extra];
+        return `<tr><td>${label}</td><td style="width:60%">${stacked(c, order, Object.assign({ [miss]: 'var(--none)', 'Not required': 'var(--line)' }, allExp), 'flagstatus', col)}</td>
+          <td class="num">${(c['Expired'] || 0) ? `<span class="chip crit">${c['Expired']}</span>` : ''}</td></tr>`;
+      }).join('')}</tbody></table>
+      ${legend([...EXP_ORDER, 'Missing / none', 'Not required'], Object.assign({ 'Missing / none': 'var(--none)', 'Not required': 'var(--line)' }, allExp))}
+      <p class="note">Field examiner is required for Engineer and above. Firefighters show as "Not required" unless they have one.</p>
+      <p class="note">Click a segment to see who's in it.</p>
+    </section>
+    <section class="card"><h2>Required training</h2>
+      <table class="status-table"><tbody>${REQ.map(c => {
+        const req = P.filter(p => p[c]);
+        const cnt = count(req, p => p[c]);
+        const done = cnt['Completed'] || 0;
+        return `<tr><td>${c}</td><td style="width:60%">${stacked(cnt, [...NEED_ORDER, 'Optional'], NEED_COLOR, 'needstatus', c)}</td>
+          <td class="num">${req.length ? Math.round(done / req.length * 100) : 0}%</td></tr>`;
+      }).join('')}</tbody></table>
+      ${legend(NEED_ORDER, NEED_COLOR)}
+      <p class="note">Percent = completed out of the people who need that course.</p>
+    </section>
+  </div>
+  <section class="card" style="margin-top:16px"><div class="row-head"><h2>Coming due or expired</h2>
+    <button class="btn sm" data-go="lists" data-list="Expirations">See all expirations</button></div>
+    ${upcoming.length ? `<table class="stack"><thead><tr><th>Name</th><th>Credential</th><th>Detail</th><th>Expires</th><th>Status</th></tr></thead><tbody>
+      ${upcoming.map(r => `<tr><td>${personLink(r['Person ID'])}</td><td>${esc(r.Credential)}</td><td>${esc(r.Detail)}</td><td>${fd(r.Expires)}</td><td>${chip(r.Status)}</td></tr>`).join('')}
+    </tbody></table>` : '<p class="empty">Nothing expired or coming due.</p>'}
+  </section>`;
+}
+
+// ===========================================================================
+// People
+// ===========================================================================
+const FLAGS = {
+  expired: ['Something expired', p => p._exp],
+  due30: ['Due in 30 days', p => WATCH.some(k => p[k] === 'Due in 30')],
+  due: ['Due in 90 days', p => p._due],
+  training: ['Required training open', p => p._reqDone < p._req.length]
+};
+
+function filteredPeople() {
+  const f = S.pf, q = f.q.trim().toLowerCase();
+  return D.people.filter(p =>
+    (!q || [p['Display Name'], p['First'], p['Badge Number'], p['Person ID']].join(' ').toLowerCase().includes(q)) &&
+    ['Rank', 'Shift', 'Work Location'].every(k => !f[k] || (f[k] === '(Not set)' ? !p[k] : p[k] === f[k])) &&
+    (!f.flag || (f.flag.includes('=') ? (([k, v]) => (p[k] || '') === v)(f.flag.split('=')) :
+      f.flag.startsWith('need:') ? (([c, v]) => p[c] === v)(f.flag.slice(5).split('|')) : FLAGS[f.flag][1](p))));
+}
+
+function flagLabel(f) {
+  if (!f) return '';
+  if (FLAGS[f]) return FLAGS[f][0];
+  if (f.startsWith('need:')) { const [c, v] = f.slice(5).split('|'); return `${c}: ${v}`; }
+  const [k, v] = f.split('='); return `${k.replace(' Status', '')}: ${v}`;
+}
+
+function vPeople() {
+  const list = filteredPeople(), f = S.pf;
+  const sel = (k, opts) => `<label>${k}<select data-pf="${k}"><option value="">All</option>${['(Not set)', ...opts].map(o => `<option ${f[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  const shown = list.slice(0, 300);
+  return `
+  <div class="head"><div><h1>People</h1><p class="sub">${list.length} of ${D.people.length} shown${f.flag ? ` · filtered to <b>${esc(flagLabel(f.flag))}</b> <button class="link" data-clearflag>clear</button>` : ''}</p></div>
+    ${isEditor() ? '<button class="btn primary" data-edit="People">Add person</button>' : ''}</div>
+  <div class="filters">
+    <label>Search<input type="search" id="pq" value="${esc(f.q)}" placeholder="Name or badge number"></label>
+    ${sel('Rank', D.lists.ranks)}${sel('Shift', D.lists.shifts || [])}${sel('Work Location', D.lists.locations || [])}
+    <label>Show<select data-pf="flag"><option value="">Everyone</option>${Object.entries(FLAGS).map(([k, [l]]) => `<option value="${k}" ${f.flag === k ? 'selected' : ''}>${l}</option>`).join('')}
+      ${f.flag && !FLAGS[f.flag] ? `<option value="${esc(f.flag)}" selected>${esc(flagLabel(f.flag))}</option>` : ''}</select></label>
+  </div>
+  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Name</th><th>Rank</th><th>Shift</th><th>EMT</th><th>CPR</th><th>Field examiner</th><th class="num">Required done</th></tr></thead><tbody>
+  ${shown.map(p => `<tr class="click" data-person="${esc(p['Person ID'])}"><td><b>${esc(p['Display Name'])}</b></td><td>${esc(p.Rank)}</td><td>${esc(p.Shift || '')}</td>
+    <td>${chip(p['EMT Status'])}</td><td>${chip(p['CPR Status'])}</td><td>${chip(p['FE Status'])}</td>
+    <td class="num">${p._reqDone} of ${p._req.length}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No one matches.</td></tr>'}
+  </tbody></table>${list.length > shown.length ? `<p class="note">Showing the first ${shown.length}. Narrow the search to see more.</p>` : ''}</div>`;
+}
+
+// ===========================================================================
+// Person profile
+// ===========================================================================
+function vPerson() {
+  const p = D.byId[S.person];
+  if (!p) return '<p>Person not found.</p>';
+  const id = p['Person ID'], ed = isEditor();
+  const hasD = r => r.Expires && !noDate(r);
+  const exp = (D.exp[id] || []).slice().sort((a, b) => (hasD(a) ? 0 : 1) - (hasD(b) ? 0 : 1) || (hasD(a) ? String(a.Expires).localeCompare(b.Expires) : String(a.Credential + a.Detail).localeCompare(b.Credential + b.Detail)));
+  const needs = D.needs[id] || [];
+  const log = (D.log[id] || []).slice().sort((a, b) => String(b.Date).localeCompare(a.Date));
+  const certs = (D.certs[id] || []).slice().sort((a, b) => String(b.Date).localeCompare(a.Date));
+  const tags = D.tags[id] || [];
+  const sv = (D.survey[id] || [])[0];
+  const yr = D.asOf.getFullYear();
+  const yearAgo = new Date(D.asOf); yearAgo.setFullYear(yr - 1);
+  const hrsYr = log.filter(r => String(r.Date).startsWith(yr)).reduce((s, r) => s + (+r.Hours || 0), 0);
+  const hrs12 = log.filter(r => pd(r.Date) > yearAgo).reduce((s, r) => s + (+r.Hours || 0), 0);
+  const tagHrs = {}; tags.filter(r => !/^total/i.test(r.Tag)).forEach(r => { tagHrs[r.Tag] = (tagHrs[r.Tag] || 0) + (+r.Hours || 0); });
+  const addBtn = (t, label) => ed ? `<button class="btn sm" data-edit="${t}" data-for="${esc(id)}">${label}</button>` : '';
+  const editBtn = (t, r) => ed ? `<td class="num"><button class="btn sm" data-edit="${t}" data-id="${esc(r['Record ID'])}">Edit</button></td>` : '';
+  const dd = (k, v) => v !== '' && v != null ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : '';
+  const nx = p._next, nd = nx ? daysTo(nx[1]) : null;
+  const logShown = S.allLog ? log : log.slice(0, 8);
+
+  return `
+  <p><button class="link" data-go="people">← All people</button></p>
+  <div class="profile-top"><div>
+    <h1>${esc(p.First)} ${esc(p.Middle ? p.Middle[0] + '.' : '')} ${esc(p.Last)}</h1>
+    <p class="sub">${esc(p.Rank)}${p['Badge Number'] ? ` · Badge ${esc(p['Badge Number'])}` : ''}${p['Hire Date'] ? ` · Hired ${fd(p['Hire Date'])} (${Math.floor(p._years)} ${Math.floor(p._years) === 1 ? 'yr' : 'yrs'})` : ''}${p.Shift ? ` · ${esc(p.Shift)}` : ''}${p['Work Location'] ? ` · ${esc(p['Work Location'])}` : ''}</p>
+    <div class="chips">${COUNT_COLS.map(([l, d, st]) => `<span class="chip">${l}</span>${p[d] ? countdown(p[d]) : chip(p[st])}`).join('')}</div>
+    ${ed ? `<p style="margin:14px 0 0"><button class="btn sm" data-edit="People" data-id="${esc(id)}">Edit profile</button></p>` : ''}
+  </div>
+  <div class="next ${cdClass(nd)}">${nx ? `<span>Next to expire</span><b>${nd < 0 ? -nd : nd}</b><span>${nd < 0 ? 'days overdue' : nd === 1 ? 'day left' : 'days left'}</span><span>${esc(nx[0])} · ${fd(nx[1])}</span>` : '<span>No expiration dates on file</span>'}</div></div>
+
+  <div class="grid two">
+    <section class="card"><div class="row-head"><h2>Certifications and expirations</h2>${addBtn('Expirations', 'Add')}</div>
+      ${exp.length ? `<table class="stack"><thead><tr><th>Credential</th><th>Detail</th><th>Expires</th><th>Countdown</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+      ${exp.map(r => `<tr><td>${esc(r.Credential)}</td><td>${esc(r.Detail)}</td><td>${noDate(r) ? '' : fd(r.Expires)}</td><td>${noDate(r) ? '<span class="chip good">Held</span>' : r.Expires ? countdown(r.Expires) : chip(r.Status)}</td>${editBtn('Expirations', r)}</tr>`).join('')}</tbody></table>` : '<p class="empty">Nothing on file.</p>'}
+    </section>
+
+    <section class="card"><div class="row-head"><h2>Required training</h2>${addBtn('Training Needs', 'Add course')}</div>
+      ${needs.length ? `<table class="stack"><tbody>${needs.map(r => `<tr><td><b>${esc(r.Course)}</b><div class="note" style="margin:2px 0 0">${esc(r.Notes || '')}</div></td><td>${chip(r.Status)}${r['TCFP Test Deadline'] ? `<div class="note" style="margin:4px 0 0">Test by ${fd(r['TCFP Test Deadline'])} · ${cdText(daysTo(r['TCFP Test Deadline']))}</div>` : ''}</td>${editBtn('Training Needs', r)}</tr>`).join('')}</tbody></table>` : '<p class="empty">No required courses listed.</p>'}
+    </section>
+
+    <section class="card"><div class="row-head"><h2>Training</h2>${addBtn('Training Log', 'Add training')}</div>
+      <div class="mini-kpis"><div><b>${fmtN(hrsYr)}</b><span>hours in ${yr}</span></div><div><b>${fmtN(hrs12)}</b><span>hours, last 12 months</span></div><div><b>${log.length}</b><span>entries on file</span></div></div>
+      ${Object.keys(tagHrs).length ? `<h3 style="margin:14px 0 8px">Vector hours by tag</h3>${bars(Object.fromEntries(Object.entries(tagHrs).map(([k, v]) => [k, Math.round(v * 10) / 10])))}` : ''}
+      <h3 style="margin:14px 0 4px">Training log</h3>
+      ${log.length ? `<table class="stack"><tbody>${logShown.map(r => `<tr><td>${fd(r.Date)}</td><td>${esc(r['Class or Topic'])}</td><td class="num">${fmtN(r.Hours)} h</td>${editBtn('Training Log', r)}</tr>`).join('')}</tbody></table>
+        ${log.length > 8 ? `<p><button class="link" data-alllog>${S.allLog ? 'Show fewer' : `Show all ${log.length}`}</button></p>` : ''}` : '<p class="empty">No training logged.</p>'}
+    </section>
+
+    <section class="card"><div class="row-head"><h2>Certifications obtained</h2>${addBtn('Certs Obtained', 'Add')}</div>
+      ${certs.length ? `<table class="stack"><tbody>${certs.map(r => `<tr><td>${fd(r.Date)}</td><td>${esc(r['Certification or Credential'])} ${isUpgrade(r) ? '<span class="chip info">Upgrade</span>' : ''}</td><td>${esc(r['Issued By'] || '')}</td>${editBtn('Certs Obtained', r)}</tr>`).join('')}</tbody></table>` : '<p class="empty">None recorded.</p>'}
+    </section>
+
+    <section class="card"><div class="row-head"><h2>Details</h2>${ed ? `<button class="btn sm" data-edit="People" data-id="${esc(id)}">Edit details</button>` : ''}</div><dl class="dl">
+      ${dd('EMT level', p['EMT Level'])}${dd('EMT license number', p['EMT License Number'])}
+      ${dd('TCFP FF level', p['TCFP FF Level'] || 'Not set')}${p['FF Service Start'] ? `<dt>FF service start</dt><dd>${fd(p['FF Service Start'])}</dd>` : ''}
+      ${p._ffNext ? `<dt>Next FF level</dt><dd>${esc(p._ffNext)}</dd><dt>Eligible</dt><dd>${p._ffElig ? `${fd(p._ffElig)} · ${upCount(p)}` : '<span class="note">Add FF service start to see the date</span>'}</dd>` : p['TCFP FF Level'] === 'Master' ? '<dt>Next FF level</dt><dd>None (Master is the top level)</dd>' : ''}
+      ${p._ffNext === 'Master' ? `<dt>College for Master</dt><dd>${esc(p['College for Master'] || 'Unknown')}</dd>` : ''}
+      ${dd('Badge number', p['Badge Number'])}${dd('Shift', p.Shift)}${dd('Work location', p['Work Location'])}
+      ${dd('Operations or admin', p['Operations or Admin'])}${dd('Notes', p.Notes)}
+    </dl></section>
+
+    <section class="card"><div class="row-head"><h2>Professional development plan</h2>
+      ${ed ? `<button class="btn sm" data-edit="PD Survey" ${sv ? `data-id="${esc(sv['Record ID'])}"` : `data-for="${esc(id)}"`}>${sv ? 'Edit plan' : 'Start plan'}</button>` : ''}</div>
+      ${sv ? `<dl class="dl">${dd('Primary career track', sv['Primary Career Track'])}${dd('Secondary career track', sv['Secondary Career Track'])}
+        ${dd('Education', sv['Education Level'])}${dd('Field of study', sv['Field of Study'])}${dd('Current education', sv['Current Education'])}${dd('College', sv['College'])}
+        ${dd('Desired conferences', sv['Desired Conferences'])}${dd('Outside training', sv['Outside Training and Conferences'])}${dd('Comments', sv['Additional Comments'])}
+        ${sv['Survey Date'] ? `<dt>Last updated</dt><dd>${fd(sv['Survey Date'])}</dd>` : ''}</dl>` : '<p class="empty">No plan on file yet.</p>'}
+    </section>
+  </div>`;
+}
+
+// ===========================================================================
+// Expiration countdown (master list)
+// ===========================================================================
+function vCountdown() {
+  const f = S.cd, q = f.q.trim().toLowerCase();
+  const soon = p => f.col ? daysTo(p[COUNT_COLS[f.col][1]]) : (p._next ? daysTo(p._next[1]) : null);
+  let rows = D.people.filter(p => (!q || String(p['Display Name']).toLowerCase().includes(q)) && (!f.shift || (p.Shift || '') === f.shift));
+  if (f.within !== '') rows = rows.filter(p => { const n = soon(p); return n != null && n <= +f.within; });
+  rows.sort((a, b) => { const x = soon(a), y = soon(b); return (x == null) - (y == null) || x - y || String(a['Display Name']).localeCompare(b['Display Name']); });
+  const cell = (d, p, st) => d ? `${countdown(d)}<div class="note" style="margin:3px 0 0">${fd(d)}</div>` : (st === 'FE Status' ? (feRequired(p) ? '<span class="chip crit">Missing</span>' : '<span class="note">Not required</span>') : st === 'EI Status' ? '<span class="note">Not held</span>' : '<span class="note">No date</span>');
+  const overdue = D.people.filter(p => COUNT_COLS.some(([, d]) => { const n = daysTo(p[d]); return n != null && n < 0; })).length;
+  return `
+  <div class="head"><div><h1>Expiration countdown</h1><p class="sub">${rows.length} people · ${overdue} with something overdue · soonest first</p></div></div>
+  <div class="filters">
+    <label>Search<input type="search" id="cq" value="${esc(f.q)}" placeholder="Name"></label>
+    <label>Shift<select data-cd="shift"><option value="">All</option>${(D.lists.shifts || []).map(o => `<option ${f.shift === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+    <label>Count down to<select data-cd="col"><option value="">Whatever is next</option>${COUNT_COLS.map(([l], i) => `<option value="${i}" ${String(f.col) === String(i) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label>Show<select data-cd="within">${[['', 'Everyone'], ['-1', 'Overdue only'], ['30', 'Due within 30 days'], ['60', 'Due within 60 days'], ['90', 'Due within 90 days'], ['180', 'Due within 6 months']].map(([v, l]) => `<option value="${v}" ${f.within === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  </div>
+  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Name</th><th>Next up</th>${COUNT_COLS.map(([l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
+  ${rows.slice(0, 300).map(p => `<tr class="click" data-person="${esc(p['Person ID'])}"><td><b>${esc(p['Display Name'])}</b><div class="note" style="margin:2px 0 0">${esc(p.Rank)}${p.Shift ? ' · ' + esc(p.Shift) : ''}</div></td>
+    <td>${p._next ? esc(p._next[0]) : ''}</td>${COUNT_COLS.map(([, d, st]) => `<td>${cell(p[d], p, st)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="7" class="empty">No one matches.</td></tr>'}
+  </tbody></table></div>`;
+}
+
+// ===========================================================================
+// TCFP firefighter upgrade countdown (master list)
+// ===========================================================================
+function upCount(p) {
+  const n = daysTo(p._ffElig);
+  if (n == null) return '';
+  const col = p._ffNext !== 'Master' || p._ffCollege ? '' : ` <span class="chip warn">${p._ffCollege === false ? 'Needs college hours' : 'College hours unknown'}</span>`;
+  return (n <= 0 ? '<span class="chip good">Eligible now</span>' : `<span class="chip ${n <= 90 ? 'info' : ''}">${n} ${n === 1 ? 'day' : 'days'}</span>`) + col;
+}
+function vUpgrades() {
+  const f = S.up, q = f.q.trim().toLowerCase();
+  let rows = D.people.filter(p => (!q || String(p['Display Name']).toLowerCase().includes(q)) && (!f.next || p._ffNext === f.next || (f.next === 'none' && !p._ffNext)));
+  if (f.within !== '') rows = rows.filter(p => { const n = daysTo(p._ffElig); return n != null && n <= +f.within; });
+  const key = p => p._ffElig ? daysTo(p._ffElig) : p._ffNext ? 1e6 : 2e6;
+  rows.sort((a, b) => key(a) - key(b) || String(a['Display Name']).localeCompare(b['Display Name']));
+  const now = D.people.filter(p => { const n = daysTo(p._ffElig); return n != null && n <= 0; }).length;
+  const yr = D.people.filter(p => { const n = daysTo(p._ffElig); return n != null && n > 0 && n <= 365; }).length;
+  const lvl = p => p['TCFP FF Level'] || '<span class="note">Not set</span>';
+  return `
+  <div class="head"><div><h1>TCFP firefighter upgrades</h1><p class="sub">${now} eligible now · ${yr} more in the next 12 months · soonest first</p></div></div>
+  <p class="note">Eligible date = FF service start + 4 years (Intermediate), 8 years (Advanced) or 12 years (Master). Master also needs 60 college hours or a degree. To change someone's level or service start, open their profile and use Edit details.</p>
+  <div class="filters">
+    <label>Search<input type="search" id="uq" value="${esc(f.q)}" placeholder="Name"></label>
+    <label>Next level<select data-up="next"><option value="">All</option>${FF_ORDER.slice(1).map(o => `<option ${f.next === o ? 'selected' : ''}>${o}</option>`).join('')}<option value="none" ${f.next === 'none' ? 'selected' : ''}>Already Master or not set</option></select></label>
+    <label>Show<select data-up="within">${[['', 'Everyone'], ['0', 'Eligible now'], ['90', 'Eligible within 90 days'], ['180', 'Eligible within 6 months'], ['365', 'Eligible within 1 year']].map(([v, l]) => `<option value="${v}" ${f.within === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  </div>
+  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Name</th><th>Current level</th><th>Next level</th><th>Eligible</th><th>Countdown</th></tr></thead><tbody>
+  ${rows.slice(0, 300).map(p => `<tr class="click" data-person="${esc(p['Person ID'])}"><td><b>${esc(p['Display Name'])}</b><div class="note" style="margin:2px 0 0">${esc(p.Rank)}${p.Shift ? ' · ' + esc(p.Shift) : ''}</div></td>
+    <td>${lvl(p)}</td><td>${p._ffNext ? esc(p._ffNext) : p['TCFP FF Level'] === 'Master' ? '<span class="note">Top level</span>' : ''}</td>
+    <td>${p._ffElig ? fd(p._ffElig) : p._ffNext ? '<span class="note">No service start</span>' : ''}</td><td>${upCount(p)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">No one matches.</td></tr>'}
+  </tbody></table></div>`;
+}
+
+// ===========================================================================
+// Lists (editable tables)
+// ===========================================================================
+function listRows() {
+  const cfg = LISTS[S.list], q = S.q.trim().toLowerCase();
+  let rows = S.data.tables[S.list].filter(r =>
+    cfg.filters.every(k => !S.lf[k] || String(r[k]) === S.lf[k]) &&
+    (!q || Object.values(r).join(' ').toLowerCase().includes(q)));
+  const [k, dir] = S.sort || cfg.sort;
+  rows.sort((a, b) => {
+    const hide = r => S.list === 'Expirations' && /Expires|Days Left/.test(k) && noDate(r);
+    const x = hide(a) ? '' : a[k], y = hide(b) ? '' : b[k];
+    if (x === '' || x == null) return 1; if (y === '' || y == null) return -1;
+    return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * dir;
+  });
+  return rows;
+}
+
+function vLists() {
+  const cfg = LISTS[S.list], rows = listRows(), per = 50;
+  const pages = Math.max(1, Math.ceil(rows.length / per));
+  S.page = Math.min(S.page, pages - 1);
+  const shown = rows.slice(S.page * per, S.page * per + per);
+  const all = S.data.tables[S.list];
+  const [sk, sd] = S.sort || cfg.sort;
+  const cell = (r, c) => c === 'Name' || c === 'Instructor' ? personLink(r[c === 'Name' ? 'Person ID' : 'Instructor ID']) || esc(r[c])
+    : S.list === 'Expirations' && noDate(r) && /Expires|Days Left|Status/.test(c) ? (c === 'Status' ? '<span class="chip good">Held</span>' : '')
+    : c === 'Status' ? chip(r[c]) : /Date|Expires|Deadline/.test(c) ? fd(r[c]) : c === 'Hours' || c === 'Days Left' || c === 'Students' ? fmtN(r[c]) : esc(r[c]);
+  return `
+  <div class="head"><div><h1>${esc(S.list)}</h1><p class="sub">${rows.length} of ${all.length} records</p></div>
+    ${isEditor() ? `<button class="btn primary" data-edit="${esc(S.list)}">Add record</button>` : ''}</div>
+  <div class="filters">
+    <label>List<select id="listpick">${Object.keys(LISTS).map(k => `<option ${k === S.list ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+    <label>Search<input type="search" id="lq" value="${esc(S.q)}" placeholder="Any word"></label>
+    ${cfg.filters.map(k => `<label>${k}<select data-lf="${esc(k)}"><option value="">All</option>${uniq(all.map(r => r[k])).map(o => `<option ${S.lf[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`).join('')}
+  </div>
+  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr>${cfg.cols.map(c => `<th class="sortable ${/Hours|Days|Students/.test(c) ? 'num' : ''}" data-sort="${esc(c)}">${esc(c)}${sk === c ? (sd > 0 ? ' ↑' : ' ↓') : ''}</th>`).join('')}${isEditor() ? '<th></th>' : ''}</tr></thead><tbody>
+    ${shown.map(r => `<tr>${cfg.cols.map(c => `<td class="${/Hours|Days|Students/.test(c) ? 'num' : ''}">${cell(r, c)}</td>`).join('')}
+      ${isEditor() ? `<td class="num"><button class="btn sm" data-edit="${esc(S.list)}" data-id="${esc(r['Record ID'])}">Edit</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="9" class="empty">No records match.</td></tr>`}
+  </tbody></table>
+  <div class="pager"><span>Page ${S.page + 1} of ${pages}</span><button class="btn sm" data-page="-1" ${S.page ? '' : 'disabled'}>Previous</button><button class="btn sm" data-page="1" ${S.page < pages - 1 ? '' : 'disabled'}>Next</button></div></div>`;
+}
+
+// ===========================================================================
+// Stats
+// ===========================================================================
+function vStats() {
+  const f = S.sf;
+  const keys = ['Rank', 'Shift', 'Operations or Admin', 'Work Location'];
+  const P = D.people.filter(p => keys.every(k => !f[k] || (f[k] === '(Not set)' ? !p[k] : p[k] === f[k])));
+  const ids = new Set(P.map(p => p['Person ID']));
+  const notSet = v => v || '(Not set)';
+  const opts = { 'Rank': D.lists.ranks, 'Shift': D.lists.shifts || [], 'Operations or Admin': D.lists.ops || [], 'Work Location': D.lists.locations || [] };
+  const yrs = count(P, p => p._years == null ? 'Unknown' : p._years < 5 ? '0–4' : p._years < 10 ? '5–9' : p._years < 15 ? '10–14' : p._years < 20 ? '15–19' : '20+');
+  const edu = count(P, p => { const s = (D.survey[p['Person ID']] || [])[0]; return (s && s['Education Level']) || p['Education (if not in survey)'] || '(Not set)'; });
+  const certHolders = {};
+  S.data.tables['Expirations'].filter(r => r.Credential === 'TCFP Cert' && ids.has(r['Person ID']))
+    .forEach(r => (certHolders[r.Detail] = certHolders[r.Detail] || new Set()).add(r['Person ID']));
+  const certCounts = Object.fromEntries(Object.entries(certHolders).map(([k, s]) => [k, s.size]));
+  const emtCur = P.filter(p => p['EMT Status'] && p['EMT Status'] !== 'Expired' && p['EMT Status'] !== 'Missing').length;
+  const reqAll = P.reduce((s, p) => s + p._req.length, 0), reqDone = P.reduce((s, p) => s + p._reqDone, 0);
+  const avgYrs = P.filter(p => p._years != null).reduce((s, p, _, a) => s + p._years / a.length, 0);
+  const card = (t, body, sub) => `<section class="card"><h3>${t}</h3>${sub ? `<p class="note" style="margin:-6px 0 10px">${sub}</p>` : ''}${body}</section>`;
+  const allExp = Object.assign({}, EXP_COLOR);
+
+  return `
+  <div class="head"><div><h1>${P.length} people match</h1><p class="sub">Department stats. Filters apply to every chart.</p></div>
+    ${keys.some(k => f[k]) ? '<button class="btn" data-sfclear>Clear filters</button>' : ''}</div>
+  <div class="filters">${keys.map(k => `<label>${k}<select data-sf="${esc(k)}"><option value="">All</option>${['(Not set)', ...opts[k]].map(o => `<option ${f[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`).join('')}</div>
+  <div class="kpis">
+    <div class="kpi"><span>EMT license current</span><b>${P.length ? Math.round(emtCur / P.length * 100) : 0}%</b><span>${emtCur} of ${P.length}</span></div>
+    <div class="kpi"><span>Required courses done</span><b>${reqAll ? Math.round(reqDone / reqAll * 100) : 0}%</b><span>${reqDone} of ${reqAll}</span></div>
+    <div class="kpi"><span>Average years of service</span><b>${avgYrs.toFixed(1)}</b><span>from hire date</span></div>
+    <div class="kpi"><span>Master firefighters</span><b>${P.filter(p => p['TCFP FF Level'] === 'Master').length}</b><span>TCFP level</span></div>
+  </div>
+  <div class="grid">
+    ${card('Expiration status', `<table class="status-table"><tbody>${CRED_ROWS.slice(0, 3).map(([l, col, miss, extra = []]) => `<tr><td>${l}</td><td style="width:62%">${stacked(count(P, p => p[col] || miss), [...EXP_ORDER, miss, ...extra], Object.assign({ [miss]: 'var(--none)', 'Not required': 'var(--line)' }, allExp))}</td></tr>`).join('')}</tbody></table>${legend(EXP_ORDER, allExp)}`)}
+    ${card('Required courses', `<table class="status-table"><tbody>${REQ.map(c => `<tr><td>${c}</td><td style="width:62%">${stacked(count(P.filter(p => p[c]), p => p[c]), [...NEED_ORDER, 'Optional'], NEED_COLOR)}</td></tr>`).join('')}</tbody></table>${legend(NEED_ORDER, NEED_COLOR)}`)}
+    ${card('TCFP firefighter level', bars(count(P, p => p['TCFP FF Level'] || '(Not set)'), [...FF_ORDER, '(Not set)']))}
+    ${card('TCFP certifications held', bars(certCounts), 'People holding each cert, on TCFP record or self-reported')}
+    ${card('EMS level', bars(count(P, p => notSet(p['EMT Level']))))}
+    ${card('Rank', bars(count(P, p => notSet(p.Rank))))}
+    ${card('Years of service', bars(yrs, ['0–4', '5–9', '10–14', '15–19', '20+', 'Unknown'].filter(k => yrs[k])))}
+    ${card('Education', bars(edu), 'From the PD survey, or the People tab if no survey')}
+    ${card('Shift', bars(count(P, p => notSet(p.Shift))))}
+    ${card('Work location', bars(count(P, p => notSet(p['Work Location']))))}
+  </div>`;
+}
+
+// ===========================================================================
+// Monthly report
+// ===========================================================================
+function vReport() {
+  const t = S.data.tables;
+  const years = uniq([D.asOf.getFullYear(), ...t['Training Log'].map(r => String(r.Date).slice(0, 4)), ...t['Classes Given'].map(r => String(r.Date).slice(0, 4)), ...t['Certs Obtained'].map(r => String(r.Date).slice(0, 4))].map(String).filter(y => /^\d{4}$/.test(y))).reverse();
+  const y = S.year || String(D.asOf.getFullYear());
+  const inM = (d, m) => String(d).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`;
+  const month = m => {
+    const cl = t['Classes Given'].filter(r => inM(r.Date, m));
+    const lg = t['Training Log'].filter(r => inM(r.Date, m));
+    const co = t['Certs Obtained'].filter(r => inM(r.Date, m));
+    return { m, cl, co, classes: cl.length, tcfp: cl.filter(isTCFPClass).length,
+      classHrs: cl.reduce((s, r) => s + (+r.Hours || 0), 0), seats: cl.reduce((s, r) => s + (+r.Students || 0), 0),
+      hrs: lg.reduce((s, r) => s + (+r.Hours || 0), 0), people: new Set(lg.map(r => r['Person ID'])).size,
+      certs: co.length, upgrades: co.filter(isUpgrade).length };
+  };
+  const rows = MONTHS.map((_, m) => month(m));
+  const tot = k => rows.reduce((s, r) => s + r[k], 0);
+  const max = Math.max(1, ...rows.map(r => r.hrs));
+  const sel = S.month != null ? S.month : (y === String(D.asOf.getFullYear()) ? D.asOf.getMonth() : 11);
+  const R = rows[sel];
+  const summary = `${MONTHS_LONG[sel]} ${y} training report
+New certifications: ${R.certs}
+Certification upgrades: ${R.upgrades}
+Training hours: ${fmtN(R.hrs)}
+People trained: ${R.people}`;
+  S._summary = summary;
+  const kp = (n, l, cls = '') => `<div class="kpi ${cls}" style="cursor:default"><span>${l}</span><b>${typeof n === 'number' ? fmtN(n) : n}</b></div>`;
+
+  return `
+  <div class="head"><div><h1>Monthly report</h1><p class="sub">${esc(y)}: ${tot('certs')} new certifications, ${tot('upgrades')} upgrades, ${fmtN(tot('hrs'))} training hours</p></div>
+    <div class="filters" style="margin:0"><label>Year<select id="yearpick">${years.map(v => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    ${window.MockAPI ? '' : '<button class="btn" data-print>Print</button>'}</div></div>
+  <div class="month-pick scroll">${MONTHS.map((m, i) => `<button class="btn sm" data-month="${i}" ${i === sel ? 'aria-pressed="true"' : ''}>${m}</button>`).join('')}</div>
+  <section class="card"><div class="row-head"><h2>${MONTHS_LONG[sel]} ${esc(y)}</h2><button class="btn sm" data-copysum>Copy summary</button></div>
+    <div class="kpis" style="margin-bottom:6px">${kp(R.certs, 'New certifications')}${kp(R.upgrades, 'Certification upgrades')}${kp(R.hrs, 'Training hours')}${kp(R.people, 'People trained')}</div>
+    <div class="grid">
+      <div><h3 style="margin:10px 0 8px">Certifications obtained</h3>${R.co.length ? `<table class="stack"><tbody>${R.co.map(r => `<tr><td>${personLink(r['Person ID'])}</td><td>${esc(r['Certification or Credential'])} ${isUpgrade(r) ? '<span class="chip info">Upgrade</span>' : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">None this month.</p>'}</div>
+    </div>
+  </section>
+  <section class="card" style="margin-top:16px"><h2>Training hours by month</h2>
+    <div class="cols">${rows.map(r => `<div class="c" data-month="${r.m}" style="cursor:pointer" data-tip="${MONTHS_LONG[r.m]}: ${fmtN(r.hrs)} hours, ${r.people} people trained"><b>${r.hrs ? fmtN(Math.round(r.hrs)) : ''}</b><i style="height:${r.hrs / max * 100}%;${sel === r.m ? 'background:var(--red)' : ''}"></i></div>`).join('')}</div>
+    <div class="col-labels">${MONTHS.map(m => `<span>${m}</span>`).join('')}</div>
+  </section>
+  <section class="card scroll" style="margin-top:16px"><h2 style="margin-bottom:8px">${esc(y)} by month</h2><table><thead><tr><th>Month</th><th class="num">New certs</th><th class="num">Upgrades</th><th class="num">Training hours</th><th class="num">People trained</th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="click" data-month="${r.m}"><td>${MONTHS_LONG[r.m]}</td><td class="num">${r.certs}</td><td class="num">${r.upgrades}</td><td class="num">${fmtN(r.hrs)}</td><td class="num">${r.people}</td></tr>`).join('')}
+    <tr><td><b>Year total</b></td>${['certs', 'upgrades', 'hrs'].map(k => `<td class="num"><b>${fmtN(tot(k))}</b></td>`).join('')}<td class="num"></td></tr>
+  </tbody></table><p class="note">Upgrades are certifications marked Type "Upgrade", or a higher level such as Instructor II or Firefighter Advanced. People trained counts each person once per month.</p></section>`;
+}
+
+// ===========================================================================
+// Vector Solutions upload
+// ===========================================================================
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+const norm = s => String(s || '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+const toIso = s => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : ''; };
+const aliases = () => { try { return JSON.parse(localStorage.getItem('vectorAliases') || '{}'); } catch (e) { return {}; } };
+const saveAlias = (k, v) => { try { const a = aliases(); a[k] = v; localStorage.setItem('vectorAliases', JSON.stringify(a)); } catch (e) { } };
+
+function matchPerson(first, last) {
+  const key = norm(first + ' ' + last), al = aliases();
+  if (al[key]) return al[key];
+  const F = norm(first), L = norm(last);
+  const hits = D.people.filter(p => norm(p.Last) === L || norm(p.Last).split(' ')[0] === L.split(' ')[0]);
+  const exact = hits.filter(p => norm(p.First) === F || norm(p.Middle) === F || norm(p.First).split(' ')[0] === F.split(' ')[0]);
+  if (exact.length === 1) return exact[0]['Person ID'];
+  const init = hits.filter(p => norm(p.First)[0] === F[0]);
+  return init.length === 1 ? init[0]['Person ID'] : '';
+}
+
+function readVector(text, fileName) {
+  const rows = parseCSV(text);
+  const h = rows.findIndex(r => norm(r[0]) === 'FIRST NAME' && norm(r[1]) === 'LAST NAME');
+  if (h < 0) throw new Error('This doesn\'t look like a Vector "Completions - Aggregated" CSV. I couldn\'t find the First Name / Last Name header row.');
+  const head = rows[h].map(norm);
+  const col = n => head.findIndex(x => x.startsWith(n));
+  const iC = col('COMPLETIONS'), iH = col('DURATION'), iT = col('TAGS');
+  const range = rows.slice(0, h).map(r => r.join(' ')).find(x => /From .* To /i.test(x)) || '';
+  const m = /From\s+(\S+)\s+To\s+(\S+)/i.exec(range) || [];
+  const start = toIso(m[1]), end = toIso(m[2]);
+  if (!start || !end) throw new Error('Couldn\'t find the Completion Date Range in the file. Run the report with a date range and export again.');
+  const people = rows.slice(h + 1).filter(r => r[0] || r[1]).map(r => ({
+    first: r[0].trim(), last: r[1].trim(), completions: +r[iC] || 0, hours: +r[iH] || 0,
+    tag: iT >= 0 ? r[iT].trim().replace(/^./, c => c.toUpperCase()) : '' }))
+    .filter(r => r.completions || r.hours);
+  people.forEach(r => { r.pid = matchPerson(r.first, r.last); });
+  return { fileName, kind: iT >= 0 ? 'tags' : 'totals', start, end, rows: people };
+}
+
+function importPlan() {
+  const I = S.imp, t = S.data.tables;
+  const s = pd(I.start), e = pd(I.end);
+  const oneMonth = s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear();
+  const label = oneMonth ? `${MONTHS_LONG[s.getMonth()]} ${s.getFullYear()}` : `${fd(I.start)} to ${fd(I.end)}`;
+  const use = I.rows.filter(r => r.pid);
+  if (I.kind === 'totals') {
+    const match = { 'Date': I.end, 'Category': VECTOR_CAT };
+    const existing = t['Training Log'].filter(r => r.Date === I.end && r.Category === VECTOR_CAT).length;
+    const recs = use.map(r => ({ 'Date': I.end, 'Person ID': r.pid, 'Class or Topic': `Vector Solutions: ${label} total (${r.completions} completions)`,
+      'Category': VECTOR_CAT, 'Hours': r.hours, 'Notes': `Uploaded from Vector "Completions - Aggregated" (${I.fileName})` }));
+    return { table: 'Training Log', match, existing, recs, label };
+  }
+  const match = { 'Period Start': I.start, 'Period End': I.end };
+  const existing = (t['Vector Tags'] || []).filter(r => r['Period Start'] === I.start && r['Period End'] === I.end).length;
+  const recs = use.map(r => ({ 'Period Start': I.start, 'Period End': I.end, 'Person ID': r.pid, 'Tag': r.tag, 'Completions': r.completions, 'Hours': r.hours }));
+  return { table: 'Vector Tags', match, existing, recs, label };
+}
+
+function vImport() {
+  if (!isEditor()) return '<p>Only Editors can upload reports.</p>';
+  const intro = `
+  <div class="head"><div><h1>Upload a Vector Solutions report</h1><p class="sub">Adds each person's training hours from a Vector export. Nothing is saved until you press Import.</p></div></div>`;
+  if (!S.imp) return intro + `
+  <div class="grid two">
+    <section class="card"><h2>1. Run the report in Vector</h2><ol class="steps">
+      <li>Reports > <b>Completions - Aggregated</b>.</li>
+      <li>Set <b>Completion Date Range</b> to one month, for example 11/01/2026 to 11/30/2026.</li>
+      <li>Export as <b>CSV</b>.</li></ol>
+      <p class="note">Add the Tags column to the report to also get hours by tag (company, officer, hazmat...). That version goes to the Vector Tags list instead of the Training Log.</p></section>
+    <section class="card"><h2>2. Choose the file</h2>
+      <label class="drop" id="drop"><input type="file" id="vfile" accept=".csv,text/csv"><b>Choose CSV file</b><span>or drop it here</span></label>
+      ${S.impErr ? `<p class="chip crit" style="margin-top:10px">${esc(S.impErr)}</p>` : ''}
+      <p class="note">Uploading the same month again replaces the earlier upload, so hours never double up.</p>
+      ${window.MockAPI ? '<p><button class="btn" data-impsample>Demo: try it with a sample file</button></p>' : ''}</section>
+  </div>`;
+  const I = S.imp, P = importPlan();
+  const un = I.rows.filter(r => !r.pid);
+  const hrs = P.recs.reduce((s, r) => s + (+r.Hours || 0), 0);
+  const opts = sel => `<option value="">Skip this row</option>${D.people.map(p => `<option value="${esc(p['Person ID'])}" ${sel === p['Person ID'] ? 'selected' : ''}>${esc(p['Display Name'])}</option>`).join('')}`;
+  return intro + `
+  <section class="card"><div class="row-head"><h2>${esc(I.fileName)}</h2><button class="btn sm" data-impcancel>Choose a different file</button></div>
+    <div class="mini-kpis"><div><b>${esc(P.label)}</b><span>period</span></div><div><b>${P.recs.length}</b><span>rows to add${I.kind === 'tags' ? ' (by tag)' : ''}</span></div><div><b>${fmtN(hrs)}</b><span>hours</span></div><div><b>${un.length}</b><span>names not matched</span></div></div>
+    ${P.existing ? `<p class="warnbox">${P.existing} rows from an earlier upload of this same period are already in ${esc(P.table)}. Importing will replace them.</p>` : ''}
+    <div class="actions" style="margin-top:14px"><button class="btn primary" data-impgo ${P.recs.length ? '' : 'disabled'}>Import ${P.recs.length} rows into ${esc(P.table)}</button></div>
+  </section>
+  ${un.length ? `<section class="card" style="margin-top:16px"><h2>Names to match (${un.length})</h2><p class="note" style="margin:-4px 0 10px">Pick the person for each name, or leave it skipped (for example, someone who has left). Your picks are remembered on this computer for next time.</p>
+    <table class="stack"><thead><tr><th>Name in Vector</th><th class="num">Hours</th><th>Person in tracker</th></tr></thead><tbody>
+    ${I.rows.map((r, i) => r.pid && !r.manual ? '' : `<tr><td>${esc(r.first)} ${esc(r.last)}${r.tag ? ` · ${esc(r.tag)}` : ''}</td><td class="num">${fmtN(r.hours)}</td><td><select data-impmatch="${i}" class="pick">${opts(r.pid)}</select></td></tr>`).join('')}
+    </tbody></table></section>` : ''}
+  <section class="card" style="margin-top:16px"><h2>Preview</h2><table class="stack"><thead><tr><th>Name in Vector</th><th>Matched to</th>${I.kind === 'tags' ? '<th>Tag</th>' : ''}<th class="num">Completions</th><th class="num">Hours</th></tr></thead><tbody>
+    ${I.rows.filter(r => r.pid).slice(0, S.impAll ? 9999 : 25).map(r => `<tr><td>${esc(r.first)} ${esc(r.last)}</td><td>${esc(D.byId[r.pid]['Display Name'])}</td>${I.kind === 'tags' ? `<td>${esc(r.tag)}</td>` : ''}<td class="num">${r.completions}</td><td class="num">${fmtN(r.hours)}</td></tr>`).join('')}
+  </tbody></table>${P.recs.length > 25 && !S.impAll ? `<p><button class="link" data-impall>Show all ${P.recs.length}</button></p>` : ''}</section>`;
+}
+
+async function readFile(file) {
+  try {
+    const text = await file.text();
+    S.imp = readVector(text, file.name); S.impErr = ''; S.impAll = false;
+  } catch (e) { S.imp = null; S.impErr = e.message; }
+  render();
+}
+
+async function runImport(btn) {
+  const P = importPlan();
+  btn.disabled = true; btn.textContent = 'Importing…';
+  try {
+    const res = await api('importRecords', P.table, P.recs, P.match);
+    S.imp = null;
+    toast(`Imported ${res.added} rows${res.replaced ? `, replaced ${res.replaced}` : ''}`);
+    await reload();
+  } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = 'Try again'; }
+}
+
+// ===========================================================================
+// Edit form
+// ===========================================================================
+function openForm(table, id, forPerson) {
+  const key = KEY(table);
+  const rec = id ? S.data.tables[table].find(r => String(r[key]) === String(id)) : null;
+  const val = c => rec ? (rec[c] == null ? '' : rec[c]) : (c === 'Person ID' && forPerson ? forPerson : /^(Date|Survey Date)$/.test(c) ? S.data.settings.asOf : '');
+  const field = ([c, type, src, wide, label]) => {
+    const v = val(c), opts = Array.isArray(src) ? src : (D.lists[src] || []);
+    let input;
+    if (type === 'select') input = `<select name="${esc(c)}"><option value=""></option>${uniq([...opts, v]).map(o => `<option ${String(v) === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    else if (type === 'combo') input = `<input name="${esc(c)}" list="dl-${esc(src)}" value="${esc(v)}" autocomplete="off"><datalist id="dl-${esc(src)}">${opts.map(o => `<option value="${esc(o)}">`).join('')}</datalist>`;
+    else if (type === 'person') input = `<select name="${esc(c)}" required><option value="">Choose a person</option>${D.people.map(p => `<option value="${esc(p['Person ID'])}" ${v === p['Person ID'] ? 'selected' : ''}>${esc(p['Display Name'])}</option>`).join('')}</select>`;
+    else if (type === 'textarea') input = `<textarea name="${esc(c)}">${esc(v)}</textarea>`;
+    else input = `<input name="${esc(c)}" type="${type}" ${type === 'number' ? 'step="0.25" min="0"' : ''} value="${esc(v)}">`;
+    return `<label class="${type === 'textarea' || wide ? 'wide' : ''}">${esc(label || (c === 'Instructor ID' ? 'Instructor' : c))}${input}</label>`;
+  };
+  const title = (rec ? 'Edit ' : 'Add ') + ({ 'People': 'person', 'PD Survey': 'development plan', 'Expirations': 'certification or expiration', 'Training Needs': 'required course', 'Training Log': 'training', 'Certs Obtained': 'certification obtained', 'Classes Given': 'class given' }[table] || 'record');
+  const canDel = rec && table !== 'People';
+  $('#modal').innerHTML = `<form class="dialog" id="editform" data-table="${esc(table)}" data-id="${esc(id || '')}">
+    <h2>${title}</h2>${rec && table !== 'People' && rec.Name ? `<p class="sub">${esc(rec.Name)}</p>` : ''}
+    <div class="form">${FORMS[table].map(field).join('')}</div>
+    <p id="formerr" class="chip crit" hidden></p>
+    <div class="actions">${canDel ? '<button type="button" class="btn danger left" data-del>Delete</button>' : ''}
+      <button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`;
+  $('#modal').hidden = false;
+  const first = $('#editform input, #editform select, #editform textarea');
+  if (first) first.focus();
+}
+
+function closeForm() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
+
+async function submitForm(form) {
+  const table = form.dataset.table, id = form.dataset.id;
+  const rec = { [KEY(table)]: id };
+  new FormData(form).forEach((v, k) => { rec[k] = v; });
+  const btn = form.querySelector('[type=submit]');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try {
+    const newId = await api('saveRecord', table, rec);
+    closeForm();
+    toast(id ? 'Saved' : 'Added');
+    if (table === 'People' && !id) S.person = newId;
+    await reload();
+  } catch (e) {
+    const err = form.querySelector('#formerr'); err.hidden = false; err.textContent = e.message;
+    btn.disabled = false; btn.textContent = 'Save';
+  }
+}
+
+async function deleteRec(form) {
+  const b = form.querySelector('[data-del]');
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Click again to delete'; return; }
+  try {
+    await api('deleteRecord', form.dataset.table, form.dataset.id);
+    closeForm(); toast('Deleted'); await reload();
+  } catch (e) { toast(e.message, true); }
+}
+
+function setData(raw) {
+  S.data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (S.readOnly && S.data.user.role === 'Editor') { S.data.user.role = 'Viewer'; S.data.user.readOnlyLink = true; }
+}
+
+async function reload() {
+  setData(await api('getData'));
+  index(); render();
+}
+
+let toastT;
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+// ===========================================================================
+// Events
+// ===========================================================================
+document.addEventListener('click', e => {
+  const el = e.target.closest('button, [data-person], [data-act], [data-month], th[data-sort], button.kpi');
+  if (!el) { if (e.target.id === 'modal') closeForm(); return; }
+  const d = el.dataset;
+  if (d.close !== undefined) return closeForm();
+  if (d.signout !== undefined) return window.TrackerAPI.signOut();
+  if (d.del !== undefined) return deleteRec(el.closest('form'));
+  if (d.edit) return openForm(d.edit, d.id, d.for);
+  if (d.person) return go('person', { person: d.person });
+  if (d.flag) { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: d.flag }; return go('people'); }
+  if (d.act === 'flagstatus') { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: `${d.row}=${d.k}` }; return go('people'); }
+  if (d.act === 'needstatus') { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: `need:${d.row}|${d.k}` }; return go('people'); }
+  if (d.clearflag !== undefined) { S.pf.flag = ''; return render(); }
+  if (d.go) { const x = { page: 0 }; if (d.list) Object.assign(x, { list: d.list, lf: {}, q: '', sort: null }); return go(d.go, x); }
+  if (d.sort) { const [k, dir] = S.sort || LISTS[S.list].sort; S.sort = [d.sort, k === d.sort ? -dir : 1]; return render(); }
+  if (d.page) { S.page += +d.page; render(); return window.scrollTo(0, 0); }
+  if (d.month !== undefined) { S.month = d.month === '' ? null : +d.month; return render(); }
+  if (d.sfclear !== undefined) { Object.keys(S.sf).forEach(k => { S.sf[k] = ''; }); return render(); }
+  if (d.print !== undefined) return window.print();
+  if (d.alllog !== undefined) { S.allLog = !S.allLog; return render(); }
+  if (d.copysum !== undefined) { navigator.clipboard.writeText(S._summary).then(() => toast('Summary copied'), () => toast('Copy was blocked by the browser', true)); return; }
+  if (d.impcancel !== undefined) { S.imp = null; return render(); }
+  if (d.impall !== undefined) { S.impAll = true; return render(); }
+  if (d.impgo !== undefined) return runImport(el);
+  if (d.impsample !== undefined) { const [n, txt] = window.MockAPI.sampleCSV().split('|'); S.imp = readVector(txt, n); S.impAll = false; return render(); }
+});
+
+document.addEventListener('change', e => {
+  const el = e.target, d = el.dataset;
+  if (el.closest('#editform')) return;
+  if (el.id === 'vfile' && el.files[0]) return readFile(el.files[0]);
+  if (d.impmatch !== undefined) { const r = S.imp.rows[+d.impmatch]; r.pid = el.value; r.manual = true; if (el.value) saveAlias(norm(r.first + ' ' + r.last), el.value); render(); return; }
+  if (d.cd) { S.cd[d.cd] = el.value; render(); return; }
+  if (d.up) { S.up[d.up] = el.value; render(); return; }
+  if (d.pf) { S.pf[d.pf] = el.value; render(); }
+  else if (d.lf) { S.lf[d.lf] = el.value; S.page = 0; render(); }
+  else if (d.sf) { S.sf[d.sf] = el.value; render(); }
+  else if (el.id === 'listpick') { Object.assign(S, { list: el.value, lf: {}, q: '', sort: null, page: 0 }); render(); }
+  else if (el.id === 'yearpick') { S.year = el.value; S.month = null; render(); }
+});
+
+let typing;
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!['pq', 'lq', 'cq', 'uq'].includes(el.id)) return;
+  clearTimeout(typing);
+  typing = setTimeout(() => {
+    if (el.id === 'pq') S.pf.q = el.value; else if (el.id === 'cq') S.cd.q = el.value; else if (el.id === 'uq') S.up.q = el.value; else { S.q = el.value; S.page = 0; }
+    const pos = el.selectionStart; render();
+    const again = document.getElementById(el.id); again.focus(); again.setSelectionRange(pos, pos);
+  }, 180);
+});
+
+document.addEventListener('dragover', e => { if (e.target.closest('#drop')) e.preventDefault(); });
+document.addEventListener('drop', e => { if (e.target.closest('#drop')) { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); } });
+document.addEventListener('submit', e => { e.preventDefault(); submitForm(e.target); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeForm(); });
+
+// Hover tooltips for chart marks
+const tip = $('#tip');
+document.addEventListener('mousemove', e => {
+  const el = e.target.closest('[data-tip]');
+  if (!el) { tip.hidden = true; return; }
+  tip.textContent = el.dataset.tip; tip.hidden = false;
+  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + 'px'; tip.style.top = (e.clientY + 16) + 'px';
+});
+
+// Mobile table labels
+new MutationObserver(() => {
+  for (const c of document.querySelectorAll('.stack td:not([data-l])')) {
+    let i = 0, p = c; while ((p = p.previousElementSibling)) i += p.colSpan;
+    const head = c.closest('table').tHead; c.dataset.l = head && head.rows[0].cells[i] ? head.rows[0].cells[i].textContent : '';
+  }
+}).observe(document.body, { childList: true, subtree: true });
+
+window.addEventListener('tracker:reload', () => reload());
+render();
+load();
+}
 </script>
 
-<iframe id="app" title="Certification Tracker" allow="clipboard-write"></iframe>
-<a id="help" target="_top">Trouble loading? Open directly</a>
-<script>
-  document.getElementById('app').src = APP_URL;
-  document.getElementById('help').href = APP_URL;
-</script>
 </body>
 </html>
