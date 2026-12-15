@@ -237,7 +237,14 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
       if (!fresh(token)) await needSignIn();
       const out = await post(fn, args);
       if (out.ok) return out.result;
-      if (out.code === 'AUTH') { await needSignIn('Your sign-in expired. Please sign in again.'); continue; }
+      if (out.code === 'AUTH') {
+        // A fresh token that the server still refuses is a setup problem: say why and stop, instead of looping.
+        if (out.error !== 'expired' || tries > 0) {
+          if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+          await needSignIn('', out.error === 'expired' ? 'Sign-in keeps expiring right away. Check that this computer\'s date and time are correct.' : out.error);
+        } else await needSignIn('Your sign-in expired. Please sign in again.');
+        continue;
+      }
       if (out.code === 'DENIED') {
         if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
         await needSignIn('', `${out.email} is not on this tracker's approved list. Ask the tracker's owner to add it, or sign in with a different Google account.`);
@@ -325,7 +332,7 @@ const FORMS = {
     ['Hire Date', 'date'], ['EMT Level', 'select', 'emtLevels'], ['EMT License Number', 'text'], ['TCFP FF Level', 'select', 'ffLevels'],
     ['FF Service Start', 'date'], ['Shift', 'select', 'shifts'], ['Operations or Admin', 'select', 'ops'], ['Work Location', 'select', 'locations'],
     ['Education (if not in survey)', 'select', 'education'], ['College for Master', 'text'], ['Notes', 'textarea']],
-  'Expirations': [['Person ID', 'person'], ['Credential', 'combo', 'credentials', 0, 'Credential (pick or type)'], ['Detail', 'text'], ['Expires', 'date'], ['Source', 'text'], ['Notes', 'textarea']],
+  'Expirations': [['Person ID', 'person'], ['Credential', 'combo', 'credentials', 0, 'Credential (pick or type)'], ['Detail', 'combo', 'dlClasses', 0, "Detail (for a driver's license, the class)"], ['Expires', 'date'], ['Source', 'text'], ['Notes', 'textarea']],
   'Training Needs': [['Person ID', 'person'], ['Course', 'select', 'courses'], ['Status', 'select', 'needStatuses'], ['Notes', 'textarea']],
   'Training Log': [['Date', 'date'], ['Person ID', 'person'], ['Class or Topic', 'text', null, 1], ['Category', 'select', 'categories'], ['Hours', 'number'], ['Notes', 'textarea']],
   'Certs Obtained': [['Date', 'date'], ['Person ID', 'person'], ['Certification or Credential', 'combo', 'certNames', 1, 'Certification or credential (pick or type)'], ['Type', 'select', 'certTypes'], ['Issued By', 'text'], ['Expires', 'date'], ['Notes', 'textarea']],
@@ -365,6 +372,10 @@ function chipClass(s) {
 /** Days from the as-of date to a yyyy-mm-dd date (negative = overdue). */
 const daysTo = s => { const d = pd(s); return d ? Math.round((d - D.asOf) / 864e5) : null; };
 const cdText = n => n == null ? '' : n < 0 ? `${-n} day${n === -1 ? '' : 's'} overdue` : n === 0 ? 'Today' : `${n} day${n === 1 ? '' : 's'}`;
+const DL_CLASSES = ['Class A', 'Class B', 'Class C', 'CDL Class A', 'CDL Class B', 'CDL Class C'];
+// "B", "class b", "CDL-B", "Class B (exempt)" -> "Class B" / "CDL Class B"
+const dlClass = d => { const s = String(d || '').trim(), m = s.match(/(?:class|cdl)?[\s-]*\b([ABCM])\b/i);
+  return m ? (/cdl/i.test(s) ? 'CDL ' : '') + 'Class ' + m[1].toUpperCase() : s; };
 const cdClass = n => n == null ? '' : n < 0 ? 'crit' : n <= 30 ? 'serious' : n <= 90 ? 'warn' : 'good';
 const countdown = s => { const n = daysTo(s); return n == null ? '<span class="chip">No date</span>' : `<span class="chip ${cdClass(n)}">${cdText(n)}</span>`; };
 /** A certification counts as an upgrade if its Type says so, or its name is a higher level (II, 3, Advanced...). */
@@ -406,7 +417,7 @@ function index() {
     const c = String(r.Credential || '').trim(), k = c === FE ? 'FE' : /^ems instructor/i.test(c) ? 'EI' : CRED[c.toLowerCase()];
     if (!k || !pd(r.Expires)) return;
     const m = latest[r['Person ID']] = latest[r['Person ID']] || {};
-    if (!m[k] || r.Expires > m[k]) m[k] = r.Expires;
+    if (!m[k] || r.Expires > m[k]) { m[k] = r.Expires; if (k === 'DL') m.dlClass = dlClass(r.Detail); }
   });
   const feBy = Object.fromEntries(Object.entries(latest).filter(([, m]) => m.FE).map(([id, m]) => [id, m.FE]));
   people.forEach(p => {
@@ -415,6 +426,7 @@ function index() {
       p[k + ' Expires'] = m[k] || '';
       p[k + ' Status'] = m[k] ? status(m[k]) : none;
     });
+    p['DL Class'] = m.dlClass || '';
     p['FE Expires'] = feBy[p['Person ID']] || '';
     p['FE Status'] = p['FE Expires'] ? status(p['FE Expires']) : feRequired(p) ? 'Missing' : 'Not required';
     const hd = pd(p['Hire Date']);
@@ -435,6 +447,7 @@ function index() {
   lists.emtLevels = uniq(people.map(p => p['EMT Level']));
   lists.ffLevels = FF_ORDER;
   lists.credentials = uniq(['EMT License', 'CPR', "Driver's License", FE, 'TCFP Cert', 'TCFP Test', ...EMS_CERTS, ...t['Expirations'].map(r => r.Credential)]);
+  lists.dlClasses = DL_CLASSES;
   lists.certNames = uniq([...EMS_CERTS, ...t['Certs Obtained'].map(r => r['Certification or Credential'])]).sort();
   lists.courses = uniq([...REQ, ...t['Training Needs'].map(r => r.Course)]);
   lists.needStatuses = uniq([...NEED_ORDER, 'Optional', ...t['Training Needs'].map(r => r.Status)]);
@@ -668,6 +681,7 @@ function vPerson() {
       ${dd('TCFP FF level', p['TCFP FF Level'] || 'Not set')}${p['FF Service Start'] ? `<dt>FF service start</dt><dd>${fd(p['FF Service Start'])}</dd>` : ''}
       ${p._ffNext ? `<dt>Next FF level</dt><dd>${esc(p._ffNext)}</dd><dt>Eligible</dt><dd>${p._ffElig ? `${fd(p._ffElig)} · ${upCount(p)}` : '<span class="note">Add FF service start to see the date</span>'}</dd>` : p['TCFP FF Level'] === 'Master' ? '<dt>Next FF level</dt><dd>None (Master is the top level)</dd>' : ''}
       ${p._ffNext === 'Master' ? `<dt>College for Master</dt><dd>${esc(p['College for Master'] || 'Unknown')}</dd>` : ''}
+      <dt>Driver's license</dt><dd>${p['DL Class'] || p['DL Expires'] ? `${esc(p['DL Class'] || 'Class not entered')}${p['DL Expires'] ? ` · expires ${fd(p['DL Expires'])}` : ''}` : '<span class="note">Not on file. Add it under Certifications and expirations.</span>'}</dd>
       ${dd('Badge number', p['Badge Number'])}${dd('Shift', p.Shift)}${dd('Work location', p['Work Location'])}
       ${dd('Operations or admin', p['Operations or Admin'])}${dd('Notes', p.Notes)}
     </dl></section>
@@ -799,6 +813,9 @@ function vStats() {
   S.data.tables['Expirations'].filter(r => r.Credential === 'TCFP Cert' && ids.has(r['Person ID']))
     .forEach(r => (certHolders[r.Detail] = certHolders[r.Detail] || new Set()).add(r['Person ID']));
   const certCounts = Object.fromEntries(Object.entries(certHolders).map(([k, s]) => [k, s.size]));
+  const dlOrder = [...DL_CLASSES, 'Class not entered', 'Not on file'];
+  const dl = count(P, p => p['DL Class'] || (p['DL Expires'] ? 'Class not entered' : 'Not on file'));
+  const dlOn = P.filter(p => p['DL Expires']).length;
   const emtCur = P.filter(p => p['EMT Status'] && p['EMT Status'] !== 'Expired' && p['EMT Status'] !== 'Missing').length;
   const reqAll = P.reduce((s, p) => s + p._req.length, 0), reqDone = P.reduce((s, p) => s + p._reqDone, 0);
   const avgYrs = P.filter(p => p._years != null).reduce((s, p, _, a) => s + p._years / a.length, 0);
@@ -816,10 +833,11 @@ function vStats() {
     <div class="kpi"><span>Master firefighters</span><b>${P.filter(p => p['TCFP FF Level'] === 'Master').length}</b><span>TCFP level</span></div>
   </div>
   <div class="grid">
-    ${card('Expiration status', `<table class="status-table"><tbody>${CRED_ROWS.slice(0, 3).map(([l, col, miss, extra = []]) => `<tr><td>${l}</td><td style="width:62%">${stacked(count(P, p => p[col] || miss), [...EXP_ORDER, miss, ...extra], Object.assign({ [miss]: 'var(--none)', 'Not required': 'var(--line)' }, allExp))}</td></tr>`).join('')}</tbody></table>${legend(EXP_ORDER, allExp)}`)}
+    ${card('Expiration status', `<table class="status-table"><tbody>${[...CRED_ROWS.slice(0, 3), CRED_ROWS[4]].map(([l, col, miss, extra = []]) => `<tr><td>${l}</td><td style="width:62%">${stacked(count(P, p => p[col] || miss), [...EXP_ORDER, miss, ...extra], Object.assign({ [miss]: 'var(--none)', 'Not required': 'var(--line)' }, allExp))}</td></tr>`).join('')}</tbody></table>${legend(EXP_ORDER, allExp)}`)}
     ${card('Required courses', `<table class="status-table"><tbody>${REQ.map(c => `<tr><td>${c}</td><td style="width:62%">${stacked(count(P.filter(p => p[c]), p => p[c]), [...NEED_ORDER, 'Optional'], NEED_COLOR)}</td></tr>`).join('')}</tbody></table>${legend(NEED_ORDER, NEED_COLOR)}`)}
     ${card('TCFP firefighter level', bars(count(P, p => p['TCFP FF Level'] || '(Not set)'), [...FF_ORDER, '(Not set)']))}
     ${card('TCFP certifications held', bars(certCounts), 'People holding each cert, on TCFP record or self-reported')}
+    ${card("Driver's license class", bars(dl, [...new Set([...dlOrder, ...Object.keys(dl)])].filter(k => dl[k])), `${dlOn} of ${P.length} have a license on file. Class comes from the latest Driver's License row.`)}
     ${card('EMS level', bars(count(P, p => notSet(p['EMT Level']))))}
     ${card('Rank', bars(count(P, p => notSet(p.Rank))))}
     ${card('Years of service', bars(yrs, ['0–4', '5–9', '10–14', '15–19', '20+', 'Unknown'].filter(k => yrs[k])))}
