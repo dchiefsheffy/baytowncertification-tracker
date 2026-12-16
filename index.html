@@ -665,9 +665,10 @@ function vPerson() {
   const id = p['Person ID'], ed = isEditor();
   const hasD = r => r.Expires && !noDate(r);
   const exp = (D.exp[id] || []).slice().sort((a, b) => (hasD(a) ? 0 : 1) - (hasD(b) ? 0 : 1) || (hasD(a) ? String(a.Expires).localeCompare(b.Expires) : String(a.Credential + a.Detail).localeCompare(b.Credential + b.Detail)));
-  const needs = (D.needs[id] || []).filter(r => !NIMS.includes(String(r.Course || '').trim()));
-  const nimsRows = NIMS.filter(c => p[c] || (D.needs[id] || []).some(r => String(r.Course).trim() === c));
-  const nimsRec = c => (D.needs[id] || []).filter(r => String(r.Course).trim() === c).pop();
+  // NIMS 300/400 show like every other course. An Engineer-and-above with no row yet gets a "Needs" line whose Edit adds the row.
+  const needs = (D.needs[id] || []).concat(NIMS.filter(c => p[c] && !(D.needs[id] || []).some(r => String(r.Course).trim() === c))
+    .map(c => ({ Course: c, Status: 'Needs', Notes: 'Required for Engineer and above', _new: true })))
+    .sort((a, b) => { const x = REQ.indexOf(String(a.Course).trim()), y = REQ.indexOf(String(b.Course).trim()); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
   const ots = (D.ot[id] || []).slice().sort((a, b) => String(b.Date || '').localeCompare(String(a.Date || '')));
   const certs = (D.certs[id] || []).slice().sort((a, b) => String(b.Date).localeCompare(a.Date));
   const promos = (D.promo[id] || []).slice().sort((a, b) => String(b.Date || '').localeCompare(String(a.Date || '')));
@@ -696,11 +697,7 @@ function vPerson() {
     </section>
 
     <section class="card"><div class="row-head"><h2>Required training</h2>${addBtn('Training Needs', 'Add course')}</div>
-      ${needs.length || nimsRows.length ? `<table class="stack"><tbody>${needs.map(r => `<tr><td><b>${esc(r.Course)}</b><div class="note" style="margin:2px 0 0">${esc(r.Notes || '')}</div></td><td>${chip(r.Status)}${r['TCFP Test Deadline'] ? `<div class="note" style="margin:4px 0 0">Test by ${fd(r['TCFP Test Deadline'])} · ${cdText(daysTo(r['TCFP Test Deadline']))}</div>` : ''}</td>${editBtn('Training Needs', r)}</tr>`).join('')}
-      ${nimsRows.map(c => { const r = nimsRec(c), st = (r && r.Status) || p[c] || 'Needs';
-        return `<tr><td><b>${c}</b><div class="note" style="margin:2px 0 0">${engPlus(p) ? 'Required for Engineer and above' : 'Not required for this rank'}${r && r.Notes ? ' · ' + esc(r.Notes) : ''}</div></td>
-        <td>${ed ? `<span class="toggle" style="display:inline-flex;gap:6px">${['Needs', 'Completed'].map(v => `<button class="btn sm" data-act="nims" data-c="${c}" data-k="${v}" data-for="${esc(id)}" aria-pressed="${st === v}">${v}</button>`).join('')}</span>` : chip(st)}</td>
-        ${ed ? (r ? editBtn('Training Needs', r) : '<td></td>') : ''}</tr>`; }).join('')}</tbody></table>` : '<p class="empty">No required courses listed.</p>'}
+      ${needs.length ? `<table class="stack"><tbody>${needs.map(r => `<tr><td><b>${esc(r.Course)}</b><div class="note" style="margin:2px 0 0">${esc(r.Notes || '')}</div></td><td>${chip(r.Status)}${r['TCFP Test Deadline'] ? `<div class="note" style="margin:4px 0 0">Test by ${fd(r['TCFP Test Deadline'])} · ${cdText(daysTo(r['TCFP Test Deadline']))}</div>` : ''}</td>${r._new ? (ed ? `<td class="num"><button class="btn sm" data-edit="Training Needs" data-for="${esc(id)}" data-course="${esc(r.Course)}" data-status="Needs" data-notes="${esc(r.Notes)}">Edit</button></td>` : '') : editBtn('Training Needs', r)}</tr>`).join('')}</tbody></table>` : '<p class="empty">No required courses listed.</p>'}
     </section>
 
     <section class="card"><div class="row-head"><h2>Outside training</h2>${addBtn(OT, 'Add')}</div>
@@ -1230,19 +1227,6 @@ async function syncRank(rec, newId) {
   catch (e) { toast('Promotion saved, but the rank could not be updated: ' + e.message, true); }
 }
 
-/** Needs / Completed buttons for NIMS 300 and 400: update that person's row, or add one. */
-async function setNims(btn, pid, course, status) {
-  if (btn.getAttribute('aria-pressed') === 'true') return;
-  const r = (D.needs[pid] || []).filter(x => String(x.Course).trim() === course).pop();
-  btn.closest('.toggle').querySelectorAll('button').forEach(b => { b.disabled = true; });
-  btn.textContent = 'Saving…';
-  try {
-    await api('saveRecord', 'Training Needs', { 'Record ID': r ? r['Record ID'] : '', 'Person ID': pid, 'Course': course, 'Status': status });
-    toast(`${course}: ${status}`);
-    await reload();
-  } catch (e) { toast(e.message, true); render(); }
-}
-
 async function deleteRec(form) {
   const b = form.querySelector('[data-del]');
   if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Click again to delete'; return; }
@@ -1278,7 +1262,9 @@ document.addEventListener('click', e => {
   if (d.close !== undefined) return closeForm();
   if (d.signout !== undefined) return window.TrackerAPI.signOut();
   if (d.del !== undefined) return deleteRec(el.closest('form'));
-  if (d.edit) return openForm(d.edit, d.id, d.for);
+  if (d.edit) { openForm(d.edit, d.id, d.for);
+    [['Course', d.course], ['Status', d.status], ['Notes', d.notes]].forEach(([n, v]) => { const f = v && $(`#editform [name="${n}"]`); if (f) f.value = v; });
+    return; }
   if (d.person) return go('person', { person: d.person });
   if (d.flag) { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: d.flag }; return go('people'); }
   if (d.act === 'flagstatus') { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: `${d.row}=${d.k}` }; return go('people'); }
@@ -1291,7 +1277,6 @@ document.addEventListener('click', e => {
   if (d.month !== undefined) { S.month = d.month === '' ? null : +d.month; return render(); }
   if (d.rtab) { S.rtab = d.rtab; return render(); }
   if (d.stab) { S.stab = d.stab; return render(); }
-  if (d.act === 'nims') return setNims(el, d.for, d.c, d.k);
   if (d.act === 'otpick') { S.otPick = S.otPick === d.k ? null : d.k; return render(); }
   if (d.act === 'tagpick') { S.tagPick = S.tagPick === d.k ? null : d.k; return render(); }
   if (d.sfclear !== undefined) { Object.keys(S.sf).forEach(k => { S.sf[k] = ''; }); return render(); }
