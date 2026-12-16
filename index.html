@@ -283,7 +283,13 @@ const api = (fn, ...args) => {
 // ===========================================================================
 // Constants
 // ===========================================================================
-const REQ = ['DOP', 'Instructor I', 'Officer I', 'HazMat Tech', 'ISO'];
+const REQ = ['DOP', 'Instructor I', 'Officer I', 'HazMat Tech', 'ISO', 'NIMS 300', 'NIMS 400'];
+/** NIMS 300 and 400: required for Engineer and above. Worked out here from Training Needs rows (no People column); "Needs" until marked Completed. */
+const NIMS = ['NIMS 300', 'NIMS 400'];
+const engPlus = p => /\b(engineer|captain|chief)\b/i.test(String(p.Rank || ''));
+const OT = 'Outside Training';
+const OT_TYPES = ['Conference', 'Class or course', 'Workshop or seminar', 'Online', 'Other'];
+const money = n => '$' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const EXP_ORDER = ['Expired', 'Due in 30', 'Due in 60', 'Due in 90', 'Current'];
 const EXP_COLOR = { 'Expired': 'var(--crit)', 'Due in 30': 'var(--serious)', 'Due in 60': 'var(--warn)', 'Due in 90': '#fde08a', 'Current': 'var(--good)' };
 const NEED_ORDER = ['Test window expired', 'Needs', 'Course done - needs exam', 'Test scheduled', 'Completed'];
@@ -338,7 +344,8 @@ const LISTS = {
   'Training Log': { cols: ['Date', 'Name', 'Class or Topic', 'Category', 'Hours'], filters: ['Category'], sort: ['Date', -1] },
   'Certs Obtained': { cols: ['Date', 'Name', 'Certification or Credential', 'Issued By', 'Expires'], filters: ['Type', 'Issued By'], sort: ['Date', -1] },
   'Classes Given': { cols: ['Date', 'Class Name', 'Instructor', 'Category', 'Hours', 'Students', 'Cert Class'], filters: ['Category', 'Cert Class'], sort: ['Date', -1] },
-  'Vector Tags': { cols: ['Period End', 'Name', 'Tag', 'Completions', 'Hours'], filters: ['Tag', 'Period End'], sort: ['Period End', -1] }
+  'Vector Tags': { cols: ['Period End', 'Name', 'Tag', 'Completions', 'Hours'], filters: ['Tag', 'Period End'], sort: ['Period End', -1] },
+  [OT]: { cols: ['Date', 'Name', 'Training or Conference', 'Type', 'Hosted By', 'Location', 'Hours'], filters: ['Type', 'Training or Conference'], sort: ['Date', -1] }
 };
 
 /** Edit forms: [column, type, list-or-options, wide?]. Server double-checks what may be written. */
@@ -354,7 +361,9 @@ const FORMS = {
   'Classes Given': [['Date', 'date'], ['Class Name', 'text', null, 1], ['Instructor ID', 'person'], ['Category', 'select', 'categories'], ['Hours', 'number'], ['Students', 'number'], ['Cert Class', 'select', ['Yes', 'No'], 0, 'TCFP certification class?'], ['Notes', 'textarea']],
   'PD Survey': [['Person ID', 'person'], ['Survey Date', 'date'], ['Primary Career Track', 'text', null, 1], ['Secondary Career Track', 'text', null, 1],
     ['Education Level', 'select', 'education'], ['Field of Study', 'text'], ['Current Education', 'text'], ['College', 'text'],
-    ['Desired Conferences', 'textarea'], ['Outside Training and Conferences', 'textarea'], ['TCFP Certs Self Reported', 'textarea'], ['Additional Comments', 'textarea']]
+    ['Desired Conferences', 'textarea'], ['Outside Training and Conferences', 'textarea'], ['TCFP Certs Self Reported', 'textarea'], ['Additional Comments', 'textarea']],
+  [OT]: [['Person ID', 'person'], ['Training or Conference', 'combo', 'otNames', 1, 'Training or conference (pick or type)'], ['Type', 'select', 'otTypes'], ['Date', 'date', null, 0, 'Date attended (optional)'],
+    ['Hosted By', 'combo', 'otHosts', 0, 'Hosted by'], ['Location', 'text'], ['Hours', 'number'], ['Cost', 'number', null, 0, 'Cost ($, optional)'], ['Notes', 'textarea']]
 };
 const KEY = t => t === 'People' ? 'Person ID' : 'Record ID';
 
@@ -434,6 +443,10 @@ function index() {
     const m = latest[r['Person ID']] = latest[r['Person ID']] || {};
     if (!m[k] || r.Expires > m[k]) { m[k] = r.Expires; if (k === 'DL') m.dlClass = dlClass(r.Detail); }
   });
+  // Latest NIMS 300/400 row per person (the profile's Needs / Completed buttons write these).
+  const nims = {};
+  t['Training Needs'].forEach(r => { const c = String(r.Course || '').trim(); if (NIMS.includes(c)) nims[r['Person ID'] + '|' + c] = r; });
+  t[OT] = t[OT] || [];
   const feBy = Object.fromEntries(Object.entries(latest).filter(([, m]) => m.FE).map(([id, m]) => [id, m.FE]));
   people.forEach(p => {
     const m = latest[p['Person ID']] || {};
@@ -446,6 +459,7 @@ function index() {
     p['FE Status'] = !feTracked(p) ? 'Not tracked' : p['FE Expires'] ? status(p['FE Expires']) : 'Missing';
     const hd = pd(p['Hire Date']);
     p._years = hd ? (asOf - hd) / 3.15576e10 : null;
+    NIMS.forEach(c => { const r = nims[p['Person ID'] + '|' + c]; p[c] = engPlus(p) ? (r && r.Status) || 'Needs' : ''; });
     p._req = REQ.filter(c => p[c]);
     p._reqDone = p._req.filter(c => p[c] === 'Completed').length;
     p._exp = ['EMT Status', 'CPR Status', 'FE Status'].some(k => p[k] === 'Expired');
@@ -467,10 +481,13 @@ function index() {
   lists.courses = uniq([...REQ, ...t['Training Needs'].map(r => r.Course)]);
   lists.needStatuses = uniq([...NEED_ORDER, 'Optional', ...t['Training Needs'].map(r => r.Status)]);
   lists.categories = uniq([...(lists.categories || []), ...t['Training Log'].map(r => r.Category)]);
+  lists.otNames = uniq(t[OT].map(r => r['Training or Conference']));
+  lists.otTypes = uniq([...OT_TYPES, ...t[OT].map(r => r.Type)]);
+  lists.otHosts = uniq(t[OT].map(r => r['Hosted By']));
   lists.certTypes = uniq(['Certification', 'Credential', 'Upgrade', ...t['Certs Obtained'].map(r => r.Type)]);
   D = { people, byId, asOf, lists,
     exp: by(t['Expirations']), needs: by(t['Training Needs']), log: by(t['Training Log']),
-    certs: by(t['Certs Obtained']), survey: by(t['PD Survey']), tags: by(t['Vector Tags'] || []) };
+    certs: by(t['Certs Obtained']), ot: by(t[OT]), survey: by(t['PD Survey']), tags: by(t['Vector Tags'] || []) };
 }
 
 function renderWho() {
@@ -554,7 +571,7 @@ function vDashboard() {
     <button class="kpi crit" data-flag="expired"><span>People with something expired</span><b>${expired}</b><span>EMT, CPR or field examiner</span></button>
     <button class="kpi serious" data-flag="due30"><span>Due in the next 30 days</span><b>${due30}</b><span>people</span></button>
     <button class="kpi warn" data-flag="due"><span>Due in the next 90 days</span><b>${due90}</b><span>people</span></button>
-    <button class="kpi" data-go="lists" data-list="Training Needs"><span>Required courses still open</span><b>${open}</b><span>DOP, Instructor I, Officer I, HazMat, ISO</span></button>
+    <button class="kpi" data-go="lists" data-list="Training Needs"><span>Required courses still open</span><b>${open}</b><span>DOP, Instructor I, Officer I, HazMat, ISO, NIMS 300/400</span></button>
   </div>
   <div class="grid two">
     <section class="card"><h2>Expiration status</h2>
@@ -643,7 +660,10 @@ function vPerson() {
   const id = p['Person ID'], ed = isEditor();
   const hasD = r => r.Expires && !noDate(r);
   const exp = (D.exp[id] || []).slice().sort((a, b) => (hasD(a) ? 0 : 1) - (hasD(b) ? 0 : 1) || (hasD(a) ? String(a.Expires).localeCompare(b.Expires) : String(a.Credential + a.Detail).localeCompare(b.Credential + b.Detail)));
-  const needs = D.needs[id] || [];
+  const needs = (D.needs[id] || []).filter(r => !NIMS.includes(String(r.Course || '').trim()));
+  const nimsRows = NIMS.filter(c => p[c] || (D.needs[id] || []).some(r => String(r.Course).trim() === c));
+  const nimsRec = c => (D.needs[id] || []).filter(r => String(r.Course).trim() === c).pop();
+  const ots = (D.ot[id] || []).slice().sort((a, b) => String(b.Date || '').localeCompare(String(a.Date || '')));
   const certs = (D.certs[id] || []).slice().sort((a, b) => String(b.Date).localeCompare(a.Date));
   const sv = (D.survey[id] || [])[0];
   const addBtn = (t, label) => ed ? `<button class="btn sm" data-edit="${t}" data-for="${esc(id)}">${label}</button>` : '';
@@ -668,7 +688,16 @@ function vPerson() {
     </section>
 
     <section class="card"><div class="row-head"><h2>Required training</h2>${addBtn('Training Needs', 'Add course')}</div>
-      ${needs.length ? `<table class="stack"><tbody>${needs.map(r => `<tr><td><b>${esc(r.Course)}</b><div class="note" style="margin:2px 0 0">${esc(r.Notes || '')}</div></td><td>${chip(r.Status)}${r['TCFP Test Deadline'] ? `<div class="note" style="margin:4px 0 0">Test by ${fd(r['TCFP Test Deadline'])} · ${cdText(daysTo(r['TCFP Test Deadline']))}</div>` : ''}</td>${editBtn('Training Needs', r)}</tr>`).join('')}</tbody></table>` : '<p class="empty">No required courses listed.</p>'}
+      ${needs.length || nimsRows.length ? `<table class="stack"><tbody>${needs.map(r => `<tr><td><b>${esc(r.Course)}</b><div class="note" style="margin:2px 0 0">${esc(r.Notes || '')}</div></td><td>${chip(r.Status)}${r['TCFP Test Deadline'] ? `<div class="note" style="margin:4px 0 0">Test by ${fd(r['TCFP Test Deadline'])} · ${cdText(daysTo(r['TCFP Test Deadline']))}</div>` : ''}</td>${editBtn('Training Needs', r)}</tr>`).join('')}
+      ${nimsRows.map(c => { const r = nimsRec(c), st = (r && r.Status) || p[c] || 'Needs';
+        return `<tr><td><b>${c}</b><div class="note" style="margin:2px 0 0">${engPlus(p) ? 'Required for Engineer and above' : 'Not required for this rank'}${r && r.Notes ? ' · ' + esc(r.Notes) : ''}</div></td>
+        <td>${ed ? `<span class="toggle" style="display:inline-flex;gap:6px">${['Needs', 'Completed'].map(v => `<button class="btn sm" data-act="nims" data-c="${c}" data-k="${v}" data-for="${esc(id)}" aria-pressed="${st === v}">${v}</button>`).join('')}</span>` : chip(st)}</td>
+        ${ed ? (r ? editBtn('Training Needs', r) : '<td></td>') : ''}</tr>`; }).join('')}</tbody></table>` : '<p class="empty">No required courses listed.</p>'}
+    </section>
+
+    <section class="card"><div class="row-head"><h2>Outside training</h2>${addBtn(OT, 'Add')}</div>
+      ${ots.length ? `<table class="stack"><tbody>${ots.map(r => `<tr><td>${r.Date ? fd(r.Date) : '<span class="note">No date</span>'}</td><td><b>${esc(r['Training or Conference'])}</b><div class="note" style="margin:2px 0 0">${[r.Type, r['Hosted By'], r.Location].filter(Boolean).map(esc).join(' · ')}</div></td><td class="num">${r.Hours ? fmtN(r.Hours) + ' hrs' : ''}</td>${editBtn(OT, r)}</tr>`).join('')}</tbody></table>`
+        + `<p class="note" style="margin:8px 0 0">${ots.length} attended${ots.some(r => +r.Hours) ? ` · ${fmtN(ots.reduce((s, r) => s + (+r.Hours || 0), 0))} hours` : ''}</p>` : '<p class="empty">No outside training recorded yet.</p>'}
     </section>
 
     <section class="card"><div class="row-head"><h2>Certifications obtained</h2>${addBtn('Certs Obtained', 'Add')}</div>
@@ -780,7 +809,7 @@ function vLists() {
   const [sk, sd] = S.sort || cfg.sort;
   const cell = (r, c) => c === 'Name' || c === 'Instructor' ? personLink(r[c === 'Name' ? 'Person ID' : 'Instructor ID']) || esc(r[c])
     : S.list === 'Expirations' && noDate(r) && /Expires|Days Left|Status/.test(c) ? (c === 'Status' ? '<span class="chip good">Held</span>' : '')
-    : c === 'Status' ? chip(r[c]) : /Date|Expires|Deadline/.test(c) ? fd(r[c]) : c === 'Hours' || c === 'Days Left' || c === 'Students' ? fmtN(r[c]) : esc(r[c]);
+    : c === 'Status' ? chip(r[c]) : /Date|Expires|Deadline/.test(c) ? fd(r[c]) : c === 'Cost' ? (r[c] !== '' && r[c] != null ? money(r[c]) : '') : c === 'Hours' || c === 'Days Left' || c === 'Students' ? fmtN(r[c]) : esc(r[c]);
   return `
   <div class="head"><div><h1>${esc(S.list)}</h1><p class="sub">${rows.length} of ${all.length} records</p></div>
     ${isEditor() ? `<button class="btn primary" data-edit="${esc(S.list)}">Add record</button>` : ''}</div>
@@ -847,6 +876,8 @@ function vStats() {
   <div class="head"><div><h1>${P.length} people match</h1><p class="sub">Department stats. Filters apply to every chart. Click any bar to see who is in it.</p></div>
     ${keys.some(k => f[k]) ? '<button class="btn" data-sfclear>Clear filters</button>' : ''}</div>
   <div class="filters">${keys.map(k => `<label>${k}<select data-sf="${esc(k)}"><option value="">All</option>${['(Not set)', ...opts[k]].map(o => `<option ${f[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`).join('')}</div>
+  <div class="month-pick scroll" style="margin-bottom:8px">${[['charts', 'Charts'], ['outside', 'Outside training']].map(([k, l]) => `<button class="btn" data-stab="${k}" ${k === (S.stab || 'charts') ? 'aria-pressed="true"' : ''}>${l}</button>`).join('')}</div>
+  ${S.stab === 'outside' ? statsOutside(P) : `
   <div class="kpis">
     <div class="kpi"><span>EMT license current</span><b>${P.length ? Math.round(emtCur / P.length * 100) : 0}%</b><span>${emtCur} of ${P.length}</span></div>
     <div class="kpi"><span>Required courses done</span><b>${reqAll ? Math.round(reqDone / reqAll * 100) : 0}%</b><span>${reqDone} of ${reqAll}</span></div>
@@ -865,6 +896,58 @@ function vStats() {
     ${card('Education', cb('edu', edu), 'From the PD survey, or the People tab if no survey')}
     ${card('Shift', cb('shift', count(P, keyOf.shift)))}
     ${card('Work location', cb('loc', count(P, keyOf.loc)))}
+  </div>`}`;
+}
+
+/** Stats > Outside training: everything attended by the people in the current filter, grouped by training, for planning. */
+function statsOutside(P) {
+  const ids = new Set(P.map(p => p['Person ID']));
+  const all = S.data.tables[OT].filter(r => ids.has(r['Person ID']));
+  const years = uniq(all.map(r => String(r.Date || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y))).reverse();
+  const y = S.otYear || '';
+  const rows = all.filter(r => !y || String(r.Date || '').startsWith(y + '-'));
+  const num = v => +String(v == null ? '' : v).replace(/[$,]/g, '') || 0;
+  const g = {};
+  rows.forEach(r => {
+    const k = String(r['Training or Conference'] || '').trim() || '(No name)';
+    const x = g[k] = g[k] || { k, rows: [], people: new Set(), hrs: 0, cost: 0, last: '', types: {}, hosts: {} };
+    x.rows.push(r); x.people.add(r['Person ID']); x.hrs += num(r.Hours); x.cost += num(r.Cost);
+    if (String(r.Date || '') > x.last) x.last = String(r.Date);
+    if (r.Type) x.types[r.Type] = (x.types[r.Type] || 0) + 1;
+    if (r['Hosted By']) x.hosts[r['Hosted By']] = (x.hosts[r['Hosted By']] || 0) + 1;
+  });
+  const top = o => Object.keys(o).sort((a, b) => o[b] - o[a])[0] || '';
+  const sortBy = S.otSort || 'people';
+  const list = Object.values(g).sort((a, b) => sortBy === 'name' ? a.k.localeCompare(b.k) : sortBy === 'last' ? b.last.localeCompare(a.last) : sortBy === 'hours' ? b.hrs - a.hrs : b.people.size - a.people.size || a.k.localeCompare(b.k));
+  const went = new Set(rows.map(r => r['Person ID']));
+  const hrs = rows.reduce((s, r) => s + num(r.Hours), 0), cost = rows.reduce((s, r) => s + num(r.Cost), 0);
+  const byType = count(rows, r => r.Type || '(Not set)');
+  const attendees = x => x.rows.slice().sort((a, b) => String(b.Date || '').localeCompare(String(a.Date || '')))
+    .map(r => `<tr><td>${personLink(r['Person ID'])}</td><td>${esc((D.byId[r['Person ID']] || {}).Rank || '')}</td><td>${r.Date ? fd(r.Date) : ''}</td><td class="num">${r.Hours ? fmtN(r.Hours) + ' hrs' : ''}</td></tr>`).join('');
+  return `
+  <div class="filters">
+    <label>Year<select id="otyear"><option value="">All years</option>${years.map(o => `<option ${y === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label>Sort by<select id="otsort">${[['people', 'Most attended'], ['last', 'Most recent'], ['hours', 'Most hours'], ['name', 'Name']].map(([v, l]) => `<option value="${v}" ${sortBy === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    ${isEditor() ? `<label>&nbsp;<button class="btn primary" data-edit="${OT}">Add outside training</button></label>` : ''}
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>Trainings attended</span><b>${rows.length}</b><span>${list.length} different ${list.length === 1 ? 'training' : 'trainings'}</span></div>
+    <div class="kpi"><span>People who went</span><b>${went.size}</b><span>of ${P.length} (${P.length ? Math.round(went.size / P.length * 100) : 0}%)</span></div>
+    <div class="kpi"><span>Hours</span><b>${fmtN(hrs)}</b><span>where hours were entered</span></div>
+    <div class="kpi"><span>Cost</span><b>${money(cost)}</b><span>where cost was entered</span></div>
+  </div>
+  <div class="grid two">
+    <section class="card" style="grid-column:1/-1"><h3>What has been attended</h3>
+      ${list.length ? `<table class="stack"><thead><tr><th>Training or conference</th><th>Type</th><th>Hosted by</th><th class="num">People</th><th class="num">Hours</th><th class="num">Cost</th><th>Last attended</th></tr></thead><tbody>
+      ${list.map(x => `<tr class="click" data-act="otpick" data-k="${esc(x.k)}"><td><b>${esc(x.k)}</b></td><td>${esc(top(x.types))}</td><td>${esc(top(x.hosts))}</td><td class="num">${x.people.size}</td><td class="num">${x.hrs ? fmtN(x.hrs) : ''}</td><td class="num">${x.cost ? money(x.cost) : ''}</td><td>${x.last ? fd(x.last) : ''}</td></tr>
+        ${S.otPick === x.k ? `<tr><td colspan="7" style="background:var(--bg)"><table class="stack"><tbody>${attendees(x)}</tbody></table></td></tr>` : ''}`).join('')}</tbody></table>
+      <p class="note" style="margin:10px 0 0">Click a training to see who went.</p>` : `<p class="empty">No outside training recorded${y ? ' for ' + y : ''}. Add it from a person's profile${isEditor() ? ' or with the button above' : ''}.</p>`}
+    </section>
+    <section class="card"><h3>By type</h3>${rows.length ? bars(byType) : '<p class="empty">Nothing yet.</p>'}</section>
+    <section class="card"><h3>Who hasn't been to outside training${y ? ' in ' + y : ''}</h3>
+      <p class="note" style="margin:-6px 0 10px">${P.length - went.size} of ${P.length} people in this filter</p>
+      ${P.length - went.size ? `<div style="max-height:320px;overflow:auto"><table class="stack"><tbody>${P.filter(p => !went.has(p['Person ID'])).map(p => `<tr><td>${personLink(p['Person ID'])}</td><td>${esc(p.Rank || '')}</td><td>${esc(p.Shift || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">Everyone has been.</p>'}
+    </section>
   </div>`;
 }
 
@@ -1078,7 +1161,7 @@ async function runImport(btn) {
 function openForm(table, id, forPerson) {
   const key = KEY(table);
   const rec = id ? S.data.tables[table].find(r => String(r[key]) === String(id)) : null;
-  const val = c => rec ? (rec[c] == null ? '' : rec[c]) : (c === 'Person ID' && forPerson ? forPerson : /^(Date|Survey Date)$/.test(c) ? S.data.settings.asOf : '');
+  const val = c => rec ? (rec[c] == null ? '' : rec[c]) : (c === 'Person ID' && forPerson ? forPerson : /^(Date|Survey Date)$/.test(c) && table !== OT ? S.data.settings.asOf : '');
   const field = ([c, type, src, wide, label]) => {
     const v = val(c), opts = Array.isArray(src) ? src : (D.lists[src] || []);
     let input;
@@ -1089,7 +1172,7 @@ function openForm(table, id, forPerson) {
     else input = `<input name="${esc(c)}" type="${type}" ${type === 'number' ? 'step="0.25" min="0"' : ''} value="${esc(v)}">`;
     return `<label class="${type === 'textarea' || wide ? 'wide' : ''}">${esc(label || (c === 'Instructor ID' ? 'Instructor' : c))}${input}</label>`;
   };
-  const title = (rec ? 'Edit ' : 'Add ') + ({ 'People': 'person', 'PD Survey': 'development plan', 'Expirations': 'certification or expiration', 'Training Needs': 'required course', 'Training Log': 'training', 'Certs Obtained': 'certification obtained', 'Classes Given': 'class given' }[table] || 'record');
+  const title = (rec ? 'Edit ' : 'Add ') + ({ 'People': 'person', 'PD Survey': 'development plan', 'Expirations': 'certification or expiration', 'Training Needs': 'required course', 'Training Log': 'training', 'Certs Obtained': 'certification obtained', 'Classes Given': 'class given', [OT]: 'outside training' }[table] || 'record');
   const canDel = rec && table !== 'People';
   $('#modal').innerHTML = `<form class="dialog" id="editform" data-table="${esc(table)}" data-id="${esc(id || '')}">
     <h2>${title}</h2>${rec && table !== 'People' && rec.Name ? `<p class="sub">${esc(rec.Name)}</p>` : ''}
@@ -1120,6 +1203,19 @@ async function submitForm(form) {
     const err = form.querySelector('#formerr'); err.hidden = false; err.textContent = e.message;
     btn.disabled = false; btn.textContent = 'Save';
   }
+}
+
+/** Needs / Completed buttons for NIMS 300 and 400: update that person's row, or add one. */
+async function setNims(btn, pid, course, status) {
+  if (btn.getAttribute('aria-pressed') === 'true') return;
+  const r = (D.needs[pid] || []).filter(x => String(x.Course).trim() === course).pop();
+  btn.closest('.toggle').querySelectorAll('button').forEach(b => { b.disabled = true; });
+  btn.textContent = 'Saving…';
+  try {
+    await api('saveRecord', 'Training Needs', { 'Record ID': r ? r['Record ID'] : '', 'Person ID': pid, 'Course': course, 'Status': status });
+    toast(`${course}: ${status}`);
+    await reload();
+  } catch (e) { toast(e.message, true); render(); }
 }
 
 async function deleteRec(form) {
@@ -1169,6 +1265,9 @@ document.addEventListener('click', e => {
   if (d.page) { S.page += +d.page; render(); return window.scrollTo(0, 0); }
   if (d.month !== undefined) { S.month = d.month === '' ? null : +d.month; return render(); }
   if (d.rtab) { S.rtab = d.rtab; return render(); }
+  if (d.stab) { S.stab = d.stab; return render(); }
+  if (d.act === 'nims') return setNims(el, d.for, d.c, d.k);
+  if (d.act === 'otpick') { S.otPick = S.otPick === d.k ? null : d.k; return render(); }
   if (d.act === 'tagpick') { S.tagPick = S.tagPick === d.k ? null : d.k; return render(); }
   if (d.sfclear !== undefined) { Object.keys(S.sf).forEach(k => { S.sf[k] = ''; }); return render(); }
   if (d.print !== undefined) return window.print();
@@ -1191,6 +1290,8 @@ document.addEventListener('change', e => {
   else if (d.lf) { S.lf[d.lf] = el.value; S.page = 0; render(); }
   else if (d.sf) { S.sf[d.sf] = el.value; render(); }
   else if (el.id === 'listpick') { Object.assign(S, { list: el.value, lf: {}, q: '', sort: null, page: 0 }); render(); }
+  else if (el.id === 'otyear') { S.otYear = el.value; S.otPick = null; render(); }
+  else if (el.id === 'otsort') { S.otSort = el.value; render(); }
   else if (el.id === 'yearpick') { S.year = el.value; S.month = null; render(); }
 });
 
