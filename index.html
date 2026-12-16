@@ -311,6 +311,21 @@ const feTracked = p => /\b(engineer|captain)\b/i.test(String(p.Rank || ''));
 const EMS_CERTS = ['EMS Instructor', 'EMS Course Coordinator', 'ACLS', 'ACLS Instructor', 'PALS', 'PALS Instructor', 'BLS Instructor', 'PHTLS', 'PHTLS Instructor',
   'ITLS', 'AMLS', 'PEPP', 'NRP', 'TCCC', 'GEMS', 'EPC', 'Critical Care Paramedic (CCP-C)', 'Flight Paramedic (FP-C)', 'Tactical Paramedic (TP-C)', 'Community Paramedic (CP-C)',
   'NREMT', 'Stop the Bleed Instructor'];
+/** TCFP certifications offered in the Add certification forms, named like the TCFP imports (any other name can be typed in). */
+const TCFP_CERTS = [
+  'SFF (TCFP)', 'SFF2 Intermediate Firefighter (TCFP)', 'SFF3 Advanced Firefighter (TCFP)', 'SFF4 Master Firefighter (TCFP)',
+  'Basic Aircraft Rescue Fire Fighter (TCFP)', 'Intermediate Aircraft Rescue Fire Fighter (TCFP)', 'Advanced Aircraft Rescue Fire Fighter (TCFP)',
+  'Master Aircraft Rescue Fire Fighter (TCFP)', 'Basic Marine Fire Fighter (TCFP)', 'Intermediate Marine Fire Fighter (TCFP)',
+  'Advanced Marine Fire Fighter (TCFP)', 'Master Marine Fire Fighter (TCFP)', 'Basic Wildland Fire Protection (TCFP)',
+  'Intermediate Wildland Fire Protection (TCFP)', 'Fire Instructor I (TCFP)', 'Fire Instructor II (TCFP)', 'Fire Instructor III (TCFP)',
+  'Fire Officer I (TCFP)', 'Fire Officer II (TCFP)', 'Fire Officer III (TCFP)', 'Fire Officer IV (TCFP)', 'Basic Fire Inspector (TCFP)',
+  'Intermediate Fire Inspector (TCFP)', 'Advanced Fire Inspector (TCFP)', 'Master Fire Inspector (TCFP)', 'Plan Examiner I (TCFP)', 'Plan Examiner II (TCFP)',
+  'Basic Fire Investigator (TCFP)', 'Intermediate Fire Investigator (TCFP)', 'Advanced Fire Investigator (TCFP)', 'Master Fire Investigator (TCFP)',
+  'Basic Arson Investigator (TCFP)', 'Intermediate Arson Investigator (TCFP)', 'Advanced Arson Investigator (TCFP)', 'Master Arson Investigator (TCFP)',
+  'Hazardous Materials Technician (TCFP)', 'Hazardous Materials Incident Commander (TCFP)', 'Driver/Operator-Pumper (TCFP)', 'Driver/Operator-Aerial (TCFP)',
+  'Driver/Operator-Mobile Water Supply (TCFP)', 'Driver/Operator-Aircraft Rescue Fire Fighting Vehicle (TCFP)', 'Incident Safety Officer (TCFP)',
+  'Incident Commander (TCFP)', 'Fire Marshal (TCFP)', 'Fire and Life Safety Educator I (TCFP)', 'Fire and Life Safety Educator II (TCFP)',
+  'Rope Rescue Technician (TCFP)', 'Head of a Fire Department (TCFP)', 'TCFP Field Examiner'];
 /** TCFP certs all renew together, so their expiration dates are not shown (Field Examiner is its own credential and still is). */
 const noDate = r => r.Credential === 'TCFP Cert';
 const WATCH = ['EMT Status', 'CPR Status', 'FE Status', 'EI Status', 'DL Status'];
@@ -448,7 +463,7 @@ function index() {
   lists.ffLevels = FF_ORDER;
   lists.credentials = uniq(['EMT License', 'CPR', "Driver's License", FE, 'TCFP Cert', 'TCFP Test', ...EMS_CERTS, ...t['Expirations'].map(r => r.Credential)]);
   lists.dlClasses = DL_CLASSES;
-  lists.certNames = uniq([...EMS_CERTS, ...t['Certs Obtained'].map(r => r['Certification or Credential'])]).sort();
+  lists.certNames = uniq([...TCFP_CERTS, ...EMS_CERTS, ...t['Certs Obtained'].map(r => r['Certification or Credential'])]).sort();
   lists.courses = uniq([...REQ, ...t['Training Needs'].map(r => r.Course)]);
   lists.needStatuses = uniq([...NEED_ORDER, 'Optional', ...t['Training Needs'].map(r => r.Status)]);
   lists.categories = uniq([...(lists.categories || []), ...t['Training Log'].map(r => r.Category)]);
