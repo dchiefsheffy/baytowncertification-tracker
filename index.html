@@ -644,20 +644,12 @@ function vPerson() {
   const hasD = r => r.Expires && !noDate(r);
   const exp = (D.exp[id] || []).slice().sort((a, b) => (hasD(a) ? 0 : 1) - (hasD(b) ? 0 : 1) || (hasD(a) ? String(a.Expires).localeCompare(b.Expires) : String(a.Credential + a.Detail).localeCompare(b.Credential + b.Detail)));
   const needs = D.needs[id] || [];
-  const log = (D.log[id] || []).slice().sort((a, b) => String(b.Date).localeCompare(a.Date));
   const certs = (D.certs[id] || []).slice().sort((a, b) => String(b.Date).localeCompare(a.Date));
-  const tags = D.tags[id] || [];
   const sv = (D.survey[id] || [])[0];
-  const yr = D.asOf.getFullYear();
-  const yearAgo = new Date(D.asOf); yearAgo.setFullYear(yr - 1);
-  const hrsYr = log.filter(r => String(r.Date).startsWith(yr)).reduce((s, r) => s + (+r.Hours || 0), 0);
-  const hrs12 = log.filter(r => pd(r.Date) > yearAgo).reduce((s, r) => s + (+r.Hours || 0), 0);
-  const tagHrs = {}; tags.filter(r => !/^total/i.test(r.Tag)).forEach(r => { tagHrs[r.Tag] = (tagHrs[r.Tag] || 0) + (+r.Hours || 0); });
   const addBtn = (t, label) => ed ? `<button class="btn sm" data-edit="${t}" data-for="${esc(id)}">${label}</button>` : '';
   const editBtn = (t, r) => ed ? `<td class="num"><button class="btn sm" data-edit="${t}" data-id="${esc(r['Record ID'])}">Edit</button></td>` : '';
   const dd = (k, v) => v !== '' && v != null ? `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>` : '';
   const nx = p._next, nd = nx ? daysTo(nx[1]) : null;
-  const logShown = S.allLog ? log : log.slice(0, 8);
 
   return `
   <p><button class="link" data-go="people">← All people</button></p>
@@ -677,14 +669,6 @@ function vPerson() {
 
     <section class="card"><div class="row-head"><h2>Required training</h2>${addBtn('Training Needs', 'Add course')}</div>
       ${needs.length ? `<table class="stack"><tbody>${needs.map(r => `<tr><td><b>${esc(r.Course)}</b><div class="note" style="margin:2px 0 0">${esc(r.Notes || '')}</div></td><td>${chip(r.Status)}${r['TCFP Test Deadline'] ? `<div class="note" style="margin:4px 0 0">Test by ${fd(r['TCFP Test Deadline'])} · ${cdText(daysTo(r['TCFP Test Deadline']))}</div>` : ''}</td>${editBtn('Training Needs', r)}</tr>`).join('')}</tbody></table>` : '<p class="empty">No required courses listed.</p>'}
-    </section>
-
-    <section class="card"><div class="row-head"><h2>Training</h2>${addBtn('Training Log', 'Add training')}</div>
-      <div class="mini-kpis"><div><b>${fmtN(hrsYr)}</b><span>hours in ${yr}</span></div><div><b>${fmtN(hrs12)}</b><span>hours, last 12 months</span></div><div><b>${log.length}</b><span>entries on file</span></div></div>
-      ${Object.keys(tagHrs).length ? `<h3 style="margin:14px 0 8px">Vector hours by tag</h3>${bars(Object.fromEntries(Object.entries(tagHrs).map(([k, v]) => [k, Math.round(v * 10) / 10])))}` : ''}
-      <h3 style="margin:14px 0 4px">Training log</h3>
-      ${log.length ? `<table class="stack"><tbody>${logShown.map(r => `<tr><td>${fd(r.Date)}</td><td>${esc(r['Class or Topic'])}</td><td class="num">${fmtN(r.Hours)} h</td>${editBtn('Training Log', r)}</tr>`).join('')}</tbody></table>
-        ${log.length > 8 ? `<p><button class="link" data-alllog>${S.allLog ? 'Show fewer' : `Show all ${log.length}`}</button></p>` : ''}` : '<p class="empty">No training logged.</p>'}
     </section>
 
     <section class="card"><div class="row-head"><h2>Certifications obtained</h2>${addBtn('Certs Obtained', 'Add')}</div>
@@ -889,7 +873,7 @@ function vStats() {
 // ===========================================================================
 function vReport() {
   const t = S.data.tables;
-  const years = uniq([D.asOf.getFullYear(), ...t['Training Log'].map(r => String(r.Date).slice(0, 4)), ...t['Classes Given'].map(r => String(r.Date).slice(0, 4)), ...t['Certs Obtained'].map(r => String(r.Date).slice(0, 4))].map(String).filter(y => /^\d{4}$/.test(y))).reverse();
+  const years = uniq([D.asOf.getFullYear(), ...t['Training Log'].map(r => String(r.Date).slice(0, 4)), ...t['Classes Given'].map(r => String(r.Date).slice(0, 4)), ...t['Certs Obtained'].map(r => String(r.Date).slice(0, 4)), ...(t['Vector Tags'] || []).map(r => String(r['Period End']).slice(0, 4))].map(String).filter(y => /^\d{4}$/.test(y))).reverse();
   const y = S.year || String(D.asOf.getFullYear());
   const inM = (d, m) => String(d).slice(0, 7) === `${y}-${String(m + 1).padStart(2, '0')}`;
   const month = m => {
@@ -911,14 +895,40 @@ New certifications: ${R.certs}
 Certification upgrades: ${R.upgrades}
 Training hours: ${fmtN(R.hrs)}
 People trained: ${R.people}`;
-  S._summary = summary;
+  // Hours by tag: Vector "Tags" uploads, counted in the month of the period end (same as the Vector totals in the Training Log).
+  const tagRows = (t['Vector Tags'] || []).filter(r => r.Tag && !/^total/i.test(r.Tag) && String(r['Period End']).startsWith(y + '-'));
+  const tagMonth = m => tagRows.filter(r => inM(r['Period End'], m));
+  const sumBy = (rs, f) => { const o = {}; rs.forEach(r => { o[f(r)] = (o[f(r)] || 0) + (+r.Hours || 0); }); return o; };
+  const r1 = v => Math.round(v * 10) / 10;
+  const mt = tagMonth(sel), mHrs = sumBy(mt, r => r.Tag);
+  const tagOrder = Object.keys(mHrs).sort((a, b) => mHrs[b] - mHrs[a]);
+  const yHrs = sumBy(tagRows, r => r.Tag), yTags = Object.keys(yHrs).sort((a, b) => yHrs[b] - yHrs[a]);
+  const byMonth = MONTHS.map((_, m) => sumBy(tagMonth(m), r => r.Tag));
+  const tagPick = S.tagPick && mHrs[S.tagPick] != null ? S.tagPick : null;
+  const tab = S.rtab === 'tags' ? 'tags' : 'summary';
+  S._summary = tab === 'tags' ? `${MONTHS_LONG[sel]} ${y} training hours by tag\n${tagOrder.map(k => `${k}: ${fmtN(r1(mHrs[k]))}`).join('\n') || 'No tag hours uploaded'}` : summary;
   const kp = (n, l, cls = '') => `<div class="kpi ${cls}" style="cursor:default"><span>${l}</span><b>${typeof n === 'number' ? fmtN(n) : n}</b></div>`;
 
   return `
   <div class="head"><div><h1>Monthly report</h1><p class="sub">${esc(y)}: ${tot('certs')} new certifications, ${tot('upgrades')} upgrades, ${fmtN(tot('hrs'))} training hours</p></div>
     <div class="filters" style="margin:0"><label>Year<select id="yearpick">${years.map(v => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     ${window.MockAPI ? '' : '<button class="btn" data-print>Print</button>'}</div></div>
+  <div class="month-pick scroll" style="margin-bottom:8px">${[['summary', 'Summary'], ['tags', 'Hours by tag']].map(([k, l]) => `<button class="btn" data-rtab="${k}" ${k === tab ? 'aria-pressed="true"' : ''}>${l}</button>`).join('')}</div>
   <div class="month-pick scroll">${MONTHS.map((m, i) => `<button class="btn sm" data-month="${i}" ${i === sel ? 'aria-pressed="true"' : ''}>${m}</button>`).join('')}</div>
+  ${tab === 'tags' ? `
+  <section class="card"><div class="row-head"><h2>${MONTHS_LONG[sel]} ${esc(y)} hours by tag</h2><button class="btn sm" data-copysum>Copy summary</button></div>
+    ${tagOrder.length ? `<div class="kpis" style="margin-bottom:6px">${kp(r1(mt.reduce((s, r) => s + (+r.Hours || 0), 0)), 'Tagged hours')}${kp(tagOrder.length, 'Tags')}${kp(new Set(mt.map(r => r['Person ID'])).size, 'People')}</div>
+    ${bars(Object.fromEntries(tagOrder.map(k => [k, r1(mHrs[k])])), tagOrder, 'tagpick', tagPick)}
+    ${tagPick ? (() => { const ph = sumBy(mt.filter(r => r.Tag === tagPick), r => r['Person ID']);
+      return `<h3 style="margin:14px 0 8px">${esc(tagPick)}: ${Object.keys(ph).length} people</h3><table class="stack"><tbody>${Object.keys(ph).sort((a, b) => ph[b] - ph[a]).map(id => `<tr><td>${personLink(id)}</td><td class="num">${fmtN(r1(ph[id]))} h</td></tr>`).join('')}</tbody></table>`; })()
+      : '<p class="note">Click a tag to see who logged those hours.</p>'}`
+    : '<p class="empty">No tag hours for this month. Upload the Vector report with the Tags column on the Upload Vector report page.</p>'}
+  </section>
+  <section class="card scroll" style="margin-top:16px"><h2 style="margin-bottom:8px">${esc(y)} hours by tag and month</h2>${yTags.length ? `<table><thead><tr><th>Tag</th>${MONTHS.map(m => `<th class="num">${m}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
+    ${yTags.map(k => `<tr><td>${esc(k)}</td>${byMonth.map(o => `<td class="num">${o[k] ? fmtN(r1(o[k])) : ''}</td>`).join('')}<td class="num"><b>${fmtN(r1(yHrs[k]))}</b></td></tr>`).join('')}
+    <tr><td><b>All tags</b></td>${byMonth.map(o => { const v = Object.values(o).reduce((a, b) => a + b, 0); return `<td class="num"><b>${v ? fmtN(r1(v)) : ''}</b></td>`; }).join('')}<td class="num"><b>${fmtN(r1(Object.values(yHrs).reduce((a, b) => a + b, 0)))}</b></td></tr>
+  </tbody></table>` : '<p class="empty">No tag hours uploaded for this year.</p>'}
+  <p class="note">From the Vector "Completions - Aggregated" report run with the Tags column. Hours count in the month the report period ends. One class can carry more than one tag, so tag hours can add up to more than the month's training hours.</p></section>` : `
   <section class="card"><div class="row-head"><h2>${MONTHS_LONG[sel]} ${esc(y)}</h2><button class="btn sm" data-copysum>Copy summary</button></div>
     <div class="kpis" style="margin-bottom:6px">${kp(R.certs, 'New certifications')}${kp(R.upgrades, 'Certification upgrades')}${kp(R.hrs, 'Training hours')}${kp(R.people, 'People trained')}</div>
     <div class="grid">
@@ -932,7 +942,7 @@ People trained: ${R.people}`;
   <section class="card scroll" style="margin-top:16px"><h2 style="margin-bottom:8px">${esc(y)} by month</h2><table><thead><tr><th>Month</th><th class="num">New certs</th><th class="num">Upgrades</th><th class="num">Training hours</th><th class="num">People trained</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="click" data-month="${r.m}"><td>${MONTHS_LONG[r.m]}</td><td class="num">${r.certs}</td><td class="num">${r.upgrades}</td><td class="num">${fmtN(r.hrs)}</td><td class="num">${r.people}</td></tr>`).join('')}
     <tr><td><b>Year total</b></td>${['certs', 'upgrades', 'hrs'].map(k => `<td class="num"><b>${fmtN(tot(k))}</b></td>`).join('')}<td class="num"></td></tr>
-  </tbody></table><p class="note">Upgrades are certifications marked Type "Upgrade", or a higher level such as Instructor II or Firefighter Advanced. People trained counts each person once per month.</p></section>`;
+  </tbody></table><p class="note">Upgrades are certifications marked Type "Upgrade", or a higher level such as Instructor II or Firefighter Advanced. People trained counts each person once per month.</p></section>`}`;
 }
 
 // ===========================================================================
@@ -1158,6 +1168,8 @@ document.addEventListener('click', e => {
   if (d.sort) { const [k, dir] = S.sort || LISTS[S.list].sort; S.sort = [d.sort, k === d.sort ? -dir : 1]; return render(); }
   if (d.page) { S.page += +d.page; render(); return window.scrollTo(0, 0); }
   if (d.month !== undefined) { S.month = d.month === '' ? null : +d.month; return render(); }
+  if (d.rtab) { S.rtab = d.rtab; return render(); }
+  if (d.act === 'tagpick') { S.tagPick = S.tagPick === d.k ? null : d.k; return render(); }
   if (d.sfclear !== undefined) { Object.keys(S.sf).forEach(k => { S.sf[k] = ''; }); return render(); }
   if (d.print !== undefined) return window.print();
   if (d.alllog !== undefined) { S.allLog = !S.allLog; return render(); }
