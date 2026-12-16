@@ -499,23 +499,23 @@ function render() {
 // ===========================================================================
 // Shared pieces
 // ===========================================================================
-function bars(counts, order, onClick) {
+function bars(counts, order, onClick, sel, c) {
   const keys = order || Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
   const max = Math.max(1, ...keys.map(k => counts[k] || 0));
   const total = keys.reduce((s, k) => s + (counts[k] || 0), 0) || 1;
   if (!keys.length) return '<p class="empty">Nothing to show for this filter.</p>';
   return `<div class="bars">${keys.map(k => {
     const n = counts[k] || 0;
-    return `<div class="b" ${onClick ? `data-act="${onClick}" data-k="${esc(k)}" style="cursor:pointer"` : ''} data-tip="${esc(k)}: ${n} (${Math.round(n / total * 100)}%)">
+    return `<div class="b" ${onClick ? `data-act="${onClick}" ${c ? `data-c="${esc(c)}"` : ''} data-k="${esc(k)}" role="button" tabindex="0" aria-pressed="${k === sel}" style="cursor:pointer;${k === sel ? 'font-weight:700;outline:2px solid var(--bar);outline-offset:3px;border-radius:4px' : ''}"` : ''} data-tip="${esc(k)}: ${n} (${Math.round(n / total * 100)}%)">
       <span>${esc(k)}</span><div class="track"><div class="fill" style="width:${n / max * 100}%"></div></div><span class="v">${n}</span></div>`;
   }).join('')}</div>`;
 }
 
-function stacked(counts, order, colors, act, rowKey) {
+function stacked(counts, order, colors, act, rowKey, sel) {
   const total = order.reduce((s, k) => s + (counts[k] || 0), 0);
   if (!total) return '<div class="stack-bar"></div>';
   return `<div class="stack-bar">${order.filter(k => counts[k]).map(k =>
-    `<i style="flex:${counts[k]};background:${colors[k] || 'var(--none)'}" data-tip="${esc(k)}: ${counts[k]} of ${total}"
+    `<i style="flex:${counts[k]};background:${colors[k] || 'var(--none)'}${act ? ';cursor:pointer' : ''}${k === sel ? ';outline:3px solid var(--ink, #111);outline-offset:-3px' : ''}" data-tip="${esc(k)}: ${counts[k]} of ${total}"
       ${act ? `data-act="${act}" data-row="${esc(rowKey)}" data-k="${esc(k)}"` : ''}></i>`).join('')}</div>`;
 }
 
@@ -822,14 +822,36 @@ function vStats() {
   const ids = new Set(P.map(p => p['Person ID']));
   const notSet = v => v || '(Not set)';
   const opts = { 'Rank': D.lists.ranks, 'Shift': D.lists.shifts || [], 'Operations or Admin': D.lists.ops || [], 'Work Location': D.lists.locations || [] };
-  const yrs = count(P, p => p._years == null ? 'Unknown' : p._years < 5 ? '0–4' : p._years < 10 ? '5–9' : p._years < 15 ? '10–14' : p._years < 20 ? '15–19' : '20+');
-  const edu = count(P, p => { const s = (D.survey[p['Person ID']] || [])[0]; return (s && s['Education Level']) || p['Education (if not in survey)'] || '(Not set)'; });
+  const yrsOf = p => p._years == null ? 'Unknown' : p._years < 5 ? '0–4' : p._years < 10 ? '5–9' : p._years < 15 ? '10–14' : p._years < 20 ? '15–19' : '20+';
+  const yrs = count(P, yrsOf);
+  const eduOf = p => { const s = (D.survey[p['Person ID']] || [])[0]; return (s && s['Education Level']) || p['Education (if not in survey)'] || '(Not set)'; };
+  const edu = count(P, eduOf);
   const certHolders = {};
   S.data.tables['Expirations'].filter(r => r.Credential === 'TCFP Cert' && ids.has(r['Person ID']))
     .forEach(r => (certHolders[r.Detail] = certHolders[r.Detail] || new Set()).add(r['Person ID']));
   const certCounts = Object.fromEntries(Object.entries(certHolders).map(([k, s]) => [k, s.size]));
   const dlOrder = [...DL_CLASSES, 'Class not entered', 'Not on file'];
-  const dl = count(P, p => p['DL Class'] || (p['DL Expires'] ? 'Class not entered' : 'Not on file'));
+  const dlOf = p => p['DL Class'] || (p['DL Expires'] ? 'Class not entered' : 'Not on file');
+  const dl = count(P, dlOf);
+  // Click-to-list: S.pick = { c: chart id, k: bar value }. Each chart id maps a person to their bar.
+  const keyOf = { ff: p => p['TCFP FF Level'] || '(Not set)', dl: dlOf, ems: p => notSet(p['EMT Level']), rank: p => notSet(p.Rank),
+    yrs: yrsOf, edu: eduOf, shift: p => notSet(p.Shift), loc: p => notSet(p['Work Location']) };
+  CRED_ROWS.forEach(([l, col, miss]) => { keyOf['exp:' + l] = p => p[col] || miss; });
+  REQ.forEach(c => { keyOf['req:' + c] = p => p[c] || null; });
+  const pk = S.pick || {};
+  const selOf = c => pk.c === c ? pk.k : '';
+  const who = (...cs) => {
+    if (!cs.includes(pk.c) && !cs.some(c => c.endsWith(':') && String(pk.c).startsWith(c))) return '';
+    const hit = pk.c === 'cert' ? p => (certHolders[pk.k] || new Set()).has(p['Person ID']) : p => keyOf[pk.c] && keyOf[pk.c](p) === pk.k;
+    const ppl = P.filter(hit).sort((a, b) => String(a['Display Name']).localeCompare(String(b['Display Name'])));
+    const title = (pk.c.includes(':') ? pk.c.split(':')[1] + ': ' : '') + pk.k;
+    return `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+      <div class="row-head"><h3 style="margin:0">${esc(title)} · ${ppl.length} ${ppl.length === 1 ? 'person' : 'people'}</h3><button class="btn sm" data-act="pick" data-c="" data-k="">Close</button></div>
+      ${ppl.length ? `<table class="stack"><tbody>${ppl.map(p => { const sv = (D.survey[p['Person ID']] || [])[0] || {};
+        return `<tr><td>${personLink(p['Person ID'])}</td><td>${esc(p.Rank || '')}</td><td>${esc(pk.c === 'edu' ? sv['Field of Study'] || '' : p.Shift || '')}</td></tr>`; }).join('')}</tbody></table>` : '<p class="empty">Nobody.</p>'}</div>`;
+  };
+  const hint = '<p class="note" style="margin:10px 0 0">Click a bar to see who is in it.</p>';
+  const cb = (c, counts, order) => bars(counts, order, 'pick', selOf(c), c) + who(c);
   const dlOn = P.filter(p => p['DL Expires']).length;
   const emtCur = P.filter(p => p['EMT Status'] && p['EMT Status'] !== 'Expired' && p['EMT Status'] !== 'Missing').length;
   const reqAll = P.reduce((s, p) => s + p._req.length, 0), reqDone = P.reduce((s, p) => s + p._reqDone, 0);
@@ -838,7 +860,7 @@ function vStats() {
   const allExp = Object.assign({}, EXP_COLOR);
 
   return `
-  <div class="head"><div><h1>${P.length} people match</h1><p class="sub">Department stats. Filters apply to every chart.</p></div>
+  <div class="head"><div><h1>${P.length} people match</h1><p class="sub">Department stats. Filters apply to every chart. Click any bar to see who is in it.</p></div>
     ${keys.some(k => f[k]) ? '<button class="btn" data-sfclear>Clear filters</button>' : ''}</div>
   <div class="filters">${keys.map(k => `<label>${k}<select data-sf="${esc(k)}"><option value="">All</option>${['(Not set)', ...opts[k]].map(o => `<option ${f[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`).join('')}</div>
   <div class="kpis">
@@ -848,17 +870,17 @@ function vStats() {
     <div class="kpi"><span>Master firefighters</span><b>${P.filter(p => p['TCFP FF Level'] === 'Master').length}</b><span>TCFP level</span></div>
   </div>
   <div class="grid">
-    ${card('Expiration status', `<table class="status-table"><tbody>${[...CRED_ROWS.slice(0, 3), CRED_ROWS[4]].map(([l, col, miss, extra = []]) => `<tr><td>${l}</td><td style="width:62%">${stacked(count(P, p => p[col] || miss), [...EXP_ORDER, miss, ...extra], Object.assign({ 'Not tracked': 'var(--line)', [miss]: 'var(--none)' }, allExp))}</td></tr>`).join('')}</tbody></table>${legend(EXP_ORDER, allExp)}`)}
-    ${card('Required courses', `<table class="status-table"><tbody>${REQ.map(c => `<tr><td>${c}</td><td style="width:62%">${stacked(count(P.filter(p => p[c]), p => p[c]), [...NEED_ORDER, 'Optional'], NEED_COLOR)}</td></tr>`).join('')}</tbody></table>${legend(NEED_ORDER, NEED_COLOR)}`)}
-    ${card('TCFP firefighter level', bars(count(P, p => p['TCFP FF Level'] || '(Not set)'), [...FF_ORDER, '(Not set)']))}
-    ${card('TCFP certifications held', bars(certCounts), 'People holding each cert, on TCFP record or self-reported')}
-    ${card("Driver's license class", bars(dl, [...new Set([...dlOrder, ...Object.keys(dl)])].filter(k => dl[k])), `${dlOn} of ${P.length} have a license on file. Class comes from the latest Driver's License row.`)}
-    ${card('EMS level', bars(count(P, p => notSet(p['EMT Level']))))}
-    ${card('Rank', bars(count(P, p => notSet(p.Rank))))}
-    ${card('Years of service', bars(yrs, ['0–4', '5–9', '10–14', '15–19', '20+', 'Unknown'].filter(k => yrs[k])))}
-    ${card('Education', bars(edu), 'From the PD survey, or the People tab if no survey')}
-    ${card('Shift', bars(count(P, p => notSet(p.Shift))))}
-    ${card('Work location', bars(count(P, p => notSet(p['Work Location']))))}
+    ${card('Expiration status', `<table class="status-table"><tbody>${[...CRED_ROWS.slice(0, 3), CRED_ROWS[4]].map(([l, col, miss, extra = []]) => `<tr><td>${l}</td><td style="width:62%">${stacked(count(P, p => p[col] || miss), [...EXP_ORDER, miss, ...extra], Object.assign({ 'Not tracked': 'var(--line)', [miss]: 'var(--none)' }, allExp), 'pick', 'exp:' + l, selOf('exp:' + l))}</td></tr>`).join('')}</tbody></table>${legend(EXP_ORDER, allExp)}${who('exp:') || hint}`)}
+    ${card('Required courses', `<table class="status-table"><tbody>${REQ.map(c => `<tr><td>${c}</td><td style="width:62%">${stacked(count(P.filter(p => p[c]), p => p[c]), [...NEED_ORDER, 'Optional'], NEED_COLOR, 'pick', 'req:' + c, selOf('req:' + c))}</td></tr>`).join('')}</tbody></table>${legend(NEED_ORDER, NEED_COLOR)}${who('req:') || hint}`)}
+    ${card('TCFP firefighter level', cb('ff', count(P, keyOf.ff), [...FF_ORDER, '(Not set)']))}
+    ${card('TCFP certifications held', cb('cert', certCounts), 'People holding each cert, on TCFP record or self-reported')}
+    ${card("Driver's license class", cb('dl', dl, [...new Set([...dlOrder, ...Object.keys(dl)])].filter(k => dl[k])), `${dlOn} of ${P.length} have a license on file. Class comes from the latest Driver's License row.`)}
+    ${card('EMS level', cb('ems', count(P, keyOf.ems)))}
+    ${card('Rank', cb('rank', count(P, keyOf.rank)))}
+    ${card('Years of service', cb('yrs', yrs, ['0–4', '5–9', '10–14', '15–19', '20+', 'Unknown'].filter(k => yrs[k])))}
+    ${card('Education', cb('edu', edu), 'From the PD survey, or the People tab if no survey')}
+    ${card('Shift', cb('shift', count(P, keyOf.shift)))}
+    ${card('Work location', cb('loc', count(P, keyOf.loc)))}
   </div>`;
 }
 
@@ -1130,6 +1152,7 @@ document.addEventListener('click', e => {
   if (d.flag) { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: d.flag }; return go('people'); }
   if (d.act === 'flagstatus') { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: `${d.row}=${d.k}` }; return go('people'); }
   if (d.act === 'needstatus') { S.pf = { q: '', Rank: '', Shift: '', 'Work Location': '', flag: `need:${d.row}|${d.k}` }; return go('people'); }
+  if (d.act === 'pick') { const c = d.c || d.row || ''; const same = S.pick && S.pick.c === c && S.pick.k === d.k; S.pick = same || !c ? null : { c, k: d.k }; return render(); }
   if (d.clearflag !== undefined) { S.pf.flag = ''; return render(); }
   if (d.go) { const x = { page: 0 }; if (d.list) Object.assign(x, { list: d.list, lf: {}, q: '', sort: null }); return go(d.go, x); }
   if (d.sort) { const [k, dir] = S.sort || LISTS[S.list].sort; S.sort = [d.sort, k === d.sort ? -dir : 1]; return render(); }
@@ -1174,7 +1197,10 @@ document.addEventListener('input', e => {
 document.addEventListener('dragover', e => { if (e.target.closest('#drop')) e.preventDefault(); });
 document.addEventListener('drop', e => { if (e.target.closest('#drop')) { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); } });
 document.addEventListener('submit', e => { e.preventDefault(); submitForm(e.target); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeForm(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden) closeForm();
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-act="pick"]')) { e.preventDefault(); e.target.click(); }
+});
 
 // Hover tooltips for chart marks
 const tip = $('#tip');
