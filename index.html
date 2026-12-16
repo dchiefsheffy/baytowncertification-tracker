@@ -288,6 +288,8 @@ const REQ = ['DOP', 'Instructor I', 'Officer I', 'HazMat Tech', 'ISO', 'NIMS 300
 const NIMS = ['NIMS 300', 'NIMS 400'];
 const engPlus = p => /\b(engineer|captain|chief)\b/i.test(String(p.Rank || ''));
 const OT = 'Outside Training';
+/** Promotions: one row per rank change (date, from, to). Saving the newest one also updates the person's Rank. */
+const PRO = 'Promotions';
 const OT_TYPES = ['Conference', 'Class or course', 'Workshop or seminar', 'Online', 'Other'];
 const money = n => '$' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 });
 const EXP_ORDER = ['Expired', 'Due in 30', 'Due in 60', 'Due in 90', 'Current'];
@@ -345,6 +347,7 @@ const LISTS = {
   'Certs Obtained': { cols: ['Date', 'Name', 'Certification or Credential', 'Issued By', 'Expires'], filters: ['Type', 'Issued By'], sort: ['Date', -1] },
   'Classes Given': { cols: ['Date', 'Class Name', 'Instructor', 'Category', 'Hours', 'Students', 'Cert Class'], filters: ['Category', 'Cert Class'], sort: ['Date', -1] },
   'Vector Tags': { cols: ['Period End', 'Name', 'Tag', 'Completions', 'Hours'], filters: ['Tag', 'Period End'], sort: ['Period End', -1] },
+  [PRO]: { cols: ['Date', 'Name', 'From Rank', 'To Rank', 'Notes'], filters: ['To Rank', 'From Rank'], sort: ['Date', -1] },
   [OT]: { cols: ['Date', 'Name', 'Training or Conference', 'Type', 'Hosted By', 'Location', 'Hours'], filters: ['Type', 'Training or Conference'], sort: ['Date', -1] }
 };
 
@@ -362,6 +365,7 @@ const FORMS = {
   'PD Survey': [['Person ID', 'person'], ['Survey Date', 'date'], ['Primary Career Track', 'text', null, 1], ['Secondary Career Track', 'text', null, 1],
     ['Education Level', 'select', 'education'], ['Field of Study', 'text'], ['Current Education', 'text'], ['College', 'text'],
     ['Desired Conferences', 'textarea'], ['Outside Training and Conferences', 'textarea'], ['TCFP Certs Self Reported', 'textarea'], ['Additional Comments', 'textarea']],
+  [PRO]: [['Person ID', 'person'], ['Date', 'date', null, 0, 'Promotion date'], ['From Rank', 'combo', 'ranks', 0, 'From rank'], ['To Rank', 'select', 'ranks', 0, 'Promoted to'], ['Notes', 'textarea']],
   [OT]: [['Person ID', 'person'], ['Training or Conference', 'combo', 'otNames', 1, 'Training or conference (pick or type)'], ['Type', 'select', 'otTypes'], ['Date', 'date', null, 0, 'Date attended (optional)'],
     ['Hosted By', 'combo', 'otHosts', 0, 'Hosted by'], ['Location', 'text'], ['Hours', 'number'], ['Cost', 'number', null, 0, 'Cost ($, optional)'], ['Notes', 'textarea']]
 };
@@ -447,6 +451,7 @@ function index() {
   const nims = {};
   t['Training Needs'].forEach(r => { const c = String(r.Course || '').trim(); if (NIMS.includes(c)) nims[r['Person ID'] + '|' + c] = r; });
   t[OT] = t[OT] || [];
+  t[PRO] = t[PRO] || [];
   const feBy = Object.fromEntries(Object.entries(latest).filter(([, m]) => m.FE).map(([id, m]) => [id, m.FE]));
   people.forEach(p => {
     const m = latest[p['Person ID']] || {};
@@ -487,7 +492,7 @@ function index() {
   lists.certTypes = uniq(['Certification', 'Credential', 'Upgrade', ...t['Certs Obtained'].map(r => r.Type)]);
   D = { people, byId, asOf, lists,
     exp: by(t['Expirations']), needs: by(t['Training Needs']), log: by(t['Training Log']),
-    certs: by(t['Certs Obtained']), ot: by(t[OT]), survey: by(t['PD Survey']), tags: by(t['Vector Tags'] || []) };
+    certs: by(t['Certs Obtained']), ot: by(t[OT]), promo: by(t[PRO]), survey: by(t['PD Survey']), tags: by(t['Vector Tags'] || []) };
 }
 
 function renderWho() {
@@ -665,6 +670,9 @@ function vPerson() {
   const nimsRec = c => (D.needs[id] || []).filter(r => String(r.Course).trim() === c).pop();
   const ots = (D.ot[id] || []).slice().sort((a, b) => String(b.Date || '').localeCompare(String(a.Date || '')));
   const certs = (D.certs[id] || []).slice().sort((a, b) => String(b.Date).localeCompare(a.Date));
+  const promos = (D.promo[id] || []).slice().sort((a, b) => String(b.Date || '').localeCompare(String(a.Date || '')));
+  const inRank = promos.find(r => r.Date && String(r['To Rank'] || '').trim() === String(p.Rank || '').trim());
+  const yrs = d => { const n = Math.floor((D.asOf - pd(d)) / 3.15576e10); return n < 1 ? 'less than 1 yr' : n + (n === 1 ? ' yr' : ' yrs'); };
   const sv = (D.survey[id] || [])[0];
   const addBtn = (t, label) => ed ? `<button class="btn sm" data-edit="${t}" data-for="${esc(id)}">${label}</button>` : '';
   const editBtn = (t, r) => ed ? `<td class="num"><button class="btn sm" data-edit="${t}" data-id="${esc(r['Record ID'])}">Edit</button></td>` : '';
@@ -675,7 +683,7 @@ function vPerson() {
   <p><button class="link" data-go="people">← All people</button></p>
   <div class="profile-top"><div>
     <h1>${esc(p.First)} ${esc(p.Middle ? p.Middle[0] + '.' : '')} ${esc(p.Last)}</h1>
-    <p class="sub">${esc(p.Rank)}${p['Badge Number'] ? ` · Badge ${esc(p['Badge Number'])}` : ''}${p['Hire Date'] ? ` · Hired ${fd(p['Hire Date'])} (${Math.floor(p._years)} ${Math.floor(p._years) === 1 ? 'yr' : 'yrs'})` : ''}${p.Shift ? ` · ${esc(p.Shift)}` : ''}${p['Work Location'] ? ` · ${esc(p['Work Location'])}` : ''}</p>
+    <p class="sub">${esc(p.Rank)}${inRank ? ` since ${fd(inRank.Date)}` : ''}${p['Badge Number'] ? ` · Badge ${esc(p['Badge Number'])}` : ''}${p['Hire Date'] ? ` · Hired ${fd(p['Hire Date'])} (${Math.floor(p._years)} ${Math.floor(p._years) === 1 ? 'yr' : 'yrs'})` : ''}${p.Shift ? ` · ${esc(p.Shift)}` : ''}${p['Work Location'] ? ` · ${esc(p['Work Location'])}` : ''}</p>
     <div class="chips">${COUNT_COLS.map(([l, d, st]) => `<span class="chip">${l}</span>${p[d] ? countdown(p[d]) : chip(p[st])}`).join('')}</div>
     ${ed ? `<p style="margin:14px 0 0"><button class="btn sm" data-edit="People" data-id="${esc(id)}">Edit profile</button></p>` : ''}
   </div>
@@ -698,6 +706,11 @@ function vPerson() {
     <section class="card"><div class="row-head"><h2>Outside training</h2>${addBtn(OT, 'Add')}</div>
       ${ots.length ? `<table class="stack"><tbody>${ots.map(r => `<tr><td>${r.Date ? fd(r.Date) : '<span class="note">No date</span>'}</td><td><b>${esc(r['Training or Conference'])}</b><div class="note" style="margin:2px 0 0">${[r.Type, r['Hosted By'], r.Location].filter(Boolean).map(esc).join(' · ')}</div></td><td class="num">${r.Hours ? fmtN(r.Hours) + ' hrs' : ''}</td>${editBtn(OT, r)}</tr>`).join('')}</tbody></table>`
         + `<p class="note" style="margin:8px 0 0">${ots.length} attended${ots.some(r => +r.Hours) ? ` · ${fmtN(ots.reduce((s, r) => s + (+r.Hours || 0), 0))} hours` : ''}</p>` : '<p class="empty">No outside training recorded yet.</p>'}
+    </section>
+
+    <section class="card"><div class="row-head"><h2>Promotions</h2>${addBtn(PRO, 'Add promotion')}</div>
+      ${promos.length ? `<table class="stack"><tbody>${promos.map(r => `<tr><td>${r.Date ? fd(r.Date) : '<span class="note">No date</span>'}</td><td><b>${esc(r['To Rank'])}</b>${r['From Rank'] ? `<div class="note" style="margin:2px 0 0">from ${esc(r['From Rank'])}${r.Notes ? ' · ' + esc(r.Notes) : ''}</div>` : r.Notes ? `<div class="note" style="margin:2px 0 0">${esc(r.Notes)}</div>` : ''}</td>${editBtn(PRO, r)}</tr>`).join('')}</tbody></table>`
+        + (inRank ? `<p class="note" style="margin:8px 0 0">${esc(p.Rank)} for ${yrs(inRank.Date)}</p>` : '') : `<p class="empty">No promotions recorded.${ed ? ' Use Add promotion when someone moves up in rank.' : ''}</p>`}
     </section>
 
     <section class="card"><div class="row-head"><h2>Certifications obtained</h2>${addBtn('Certs Obtained', 'Add')}</div>
@@ -1161,7 +1174,7 @@ async function runImport(btn) {
 function openForm(table, id, forPerson) {
   const key = KEY(table);
   const rec = id ? S.data.tables[table].find(r => String(r[key]) === String(id)) : null;
-  const val = c => rec ? (rec[c] == null ? '' : rec[c]) : (c === 'Person ID' && forPerson ? forPerson : /^(Date|Survey Date)$/.test(c) && table !== OT ? S.data.settings.asOf : '');
+  const val = c => rec ? (rec[c] == null ? '' : rec[c]) : (c === 'Person ID' && forPerson ? forPerson : table === PRO && c === 'From Rank' && forPerson ? ((D.byId[forPerson] || {}).Rank || '') : /^(Date|Survey Date)$/.test(c) && table !== OT ? S.data.settings.asOf : '');
   const field = ([c, type, src, wide, label]) => {
     const v = val(c), opts = Array.isArray(src) ? src : (D.lists[src] || []);
     let input;
@@ -1172,11 +1185,12 @@ function openForm(table, id, forPerson) {
     else input = `<input name="${esc(c)}" type="${type}" ${type === 'number' ? 'step="0.25" min="0"' : ''} value="${esc(v)}">`;
     return `<label class="${type === 'textarea' || wide ? 'wide' : ''}">${esc(label || (c === 'Instructor ID' ? 'Instructor' : c))}${input}</label>`;
   };
-  const title = (rec ? 'Edit ' : 'Add ') + ({ 'People': 'person', 'PD Survey': 'development plan', 'Expirations': 'certification or expiration', 'Training Needs': 'required course', 'Training Log': 'training', 'Certs Obtained': 'certification obtained', 'Classes Given': 'class given', [OT]: 'outside training' }[table] || 'record');
+  const title = (rec ? 'Edit ' : 'Add ') + ({ 'People': 'person', 'PD Survey': 'development plan', 'Expirations': 'certification or expiration', 'Training Needs': 'required course', 'Training Log': 'training', 'Certs Obtained': 'certification obtained', 'Classes Given': 'class given', [OT]: 'outside training', [PRO]: 'promotion' }[table] || 'record');
   const canDel = rec && table !== 'People';
   $('#modal').innerHTML = `<form class="dialog" id="editform" data-table="${esc(table)}" data-id="${esc(id || '')}">
     <h2>${title}</h2>${rec && table !== 'People' && rec.Name ? `<p class="sub">${esc(rec.Name)}</p>` : ''}
     <div class="form">${FORMS[table].map(field).join('')}</div>
+    ${table === PRO ? '<p class="note">If this is the newest promotion for this person, saving also changes their rank on the profile.</p>' : ''}
     <p id="formerr" class="chip crit" hidden></p>
     <div class="actions">${canDel ? '<button type="button" class="btn danger left" data-del>Delete</button>' : ''}
       <button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">Save</button></div></form>`;
@@ -1195,6 +1209,7 @@ async function submitForm(form) {
   btn.disabled = true; btn.textContent = 'Saving…';
   try {
     const newId = await api('saveRecord', table, rec);
+    if (table === PRO) await syncRank(rec, newId);
     closeForm();
     toast(id ? 'Saved' : 'Added');
     if (table === 'People' && !id) S.person = newId;
@@ -1203,6 +1218,16 @@ async function submitForm(form) {
     const err = form.querySelector('#formerr'); err.hidden = false; err.textContent = e.message;
     btn.disabled = false; btn.textContent = 'Save';
   }
+}
+
+/** After a promotion is saved: if it is the person's newest one, set their Rank to the new rank. */
+async function syncRank(rec, newId) {
+  const p = D.byId[rec['Person ID']], to = String(rec['To Rank'] || '').trim();
+  if (!p || !to || to === String(p.Rank || '').trim()) return;
+  const others = (D.promo[p['Person ID']] || []).filter(r => r['Record ID'] !== newId && r['Record ID'] !== rec['Record ID']);
+  if (others.some(r => String(r.Date || '') > String(rec.Date || ''))) return;
+  try { await api('saveRecord', 'People', { 'Person ID': p['Person ID'], 'Last': p.Last, 'First': p.First, 'Rank': to }); }
+  catch (e) { toast('Promotion saved, but the rank could not be updated: ' + e.message, true); }
 }
 
 /** Needs / Completed buttons for NIMS 300 and 400: update that person's row, or add one. */
