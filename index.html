@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Cert Tracker">
+  <meta name="theme-color" content="#b3121b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b5121b'/%3E%3Cpath d='M13 7h6v6h6v6h-6v6h-6v-6H7v-6h6z' fill='%23fff'/%3E%3C/svg%3E">
   <title>Certification Tracker</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -308,7 +312,7 @@ const VIEWS = [
   ['stats', 'Stats'], ['report', 'Monthly report'], ['import', 'Upload Vector report', true]
 ];
 const COUNT_COLS = [['EMT license', 'EMT Expires', 'EMT Status'], ['CPR card', 'CPR Expires', 'CPR Status'],
-  ['Field examiner', 'FE Expires', 'FE Status'], ['EMS instructor', 'EI Expires', 'EI Status'], ["Driver's license", 'DL Expires', 'DL Status']];
+  ['EMS instructor', 'EI Expires', 'EI Status'], ["Driver's license", 'DL Expires', 'DL Status']];
 /** TCFP Field Examiner: not required. Anyone who has it gets a countdown; everyone else shows "Not held". */
 const FE = 'TCFP Field Examiner';
 /** Common EMS and fire certifications offered in the Add certification forms (any other name can be typed in). */
@@ -332,7 +336,7 @@ const TCFP_CERTS = [
   'Rope Rescue Awareness and Operations (TCFP)', 'Rope Rescue Technician (TCFP)', 'Head of a Fire Department (TCFP)', 'TCFP Field Examiner'];
 /** TCFP certs all renew together, so their expiration dates are not shown (Field Examiner is its own credential and still is). */
 const noDate = r => r.Credential === 'TCFP Cert';
-const WATCH = ['EMT Status', 'CPR Status', 'FE Status', 'EI Status', 'DL Status'];
+const WATCH = ['EMT Status', 'CPR Status', 'EI Status', 'DL Status'];
 const VECTOR_CAT = 'Vector total (not broken out)';
 
 /** Lists page tabs: which columns show and what can be filtered. */
@@ -448,7 +452,6 @@ function index() {
   t['Training Needs'].forEach(r => { const c = String(r.Course || '').trim(); if (NIMS.includes(c)) nims[r['Person ID'] + '|' + c] = r; });
   t[OT] = t[OT] || [];
   t[PRO] = t[PRO] || [];
-  const feBy = Object.fromEntries(Object.entries(latest).filter(([, m]) => m.FE).map(([id, m]) => [id, m.FE]));
   people.forEach(p => {
     const m = latest[p['Person ID']] || {};
     [['EMT', 'Missing'], ['CPR', 'Missing'], ['EI', 'Not held'], ['DL', 'Not tracked']].forEach(([k, none]) => {
@@ -456,14 +459,12 @@ function index() {
       p[k + ' Status'] = m[k] ? status(m[k]) : none;
     });
     p['DL Class'] = m.dlClass || '';
-    p['FE Expires'] = feBy[p['Person ID']] || '';
-    p['FE Status'] = p['FE Expires'] ? status(p['FE Expires']) : 'Not held';
     const hd = pd(p['Hire Date']);
     p._years = hd ? (asOf - hd) / 3.15576e10 : null;
     NIMS.forEach(c => { const r = nims[p['Person ID'] + '|' + c]; p[c] = engPlus(p) ? (r && r.Status) || 'Needs' : ''; });
     p._req = REQ.filter(c => p[c]);
     p._reqDone = p._req.filter(c => p[c] === 'Completed').length;
-    p._exp = ['EMT Status', 'CPR Status', 'FE Status'].some(k => p[k] === 'Expired');
+    p._exp = ['EMT Status', 'CPR Status'].some(k => p[k] === 'Expired');
     p._due = WATCH.some(k => /^Due in/.test(p[k]));
     // FF upgrade countdown, worked out from the current level + FF Service Start (always up to date after an edit)
     const lvl = FF_ORDER.indexOf(p['TCFP FF Level']), nxt = lvl >= 0 && lvl < 3 ? FF_ORDER[lvl + 1] : '';
@@ -551,7 +552,7 @@ const personLink = id => {
 // ===========================================================================
 const CRED_ROWS = [
   ['EMT license', 'EMT Status', 'Missing'], ['CPR card', 'CPR Status', 'Missing'],
-  ['TCFP field examiner', 'FE Status', 'Not held'], ['EMS instructor', 'EI Status', 'Not held'], ["Driver's license", 'DL Status', 'Not tracked']
+  ['EMS instructor', 'EI Status', 'Not held'], ["Driver's license", 'DL Status', 'Not tracked']
 ];
 
 function vDashboard() {
@@ -569,7 +570,7 @@ function vDashboard() {
   <div class="head"><div><h1>${expired ? `${expired} ${expired === 1 ? 'person has' : 'people have'} an expired credential` : 'Everyone is current'}</h1>
     <p class="sub">As of ${fd(S.data.settings.asOf)} · ${P.length} people on the roster</p></div></div>
   <div class="kpis">
-    <button class="kpi crit" data-flag="expired"><span>People with something expired</span><b>${expired}</b><span>EMT, CPR or field examiner</span></button>
+    <button class="kpi crit" data-flag="expired"><span>People with something expired</span><b>${expired}</b><span>EMT or CPR</span></button>
     <button class="kpi serious" data-flag="due30"><span>Due in the next 30 days</span><b>${due30}</b><span>people</span></button>
     <button class="kpi warn" data-flag="due"><span>Due in the next 90 days</span><b>${due90}</b><span>people</span></button>
     <button class="kpi" data-go="lists" data-list="Training Needs"><span>Required courses still open</span><b>${open}</b><span>DOP, Instructor I, Officer I, HazMat, ISO, NIMS 300/400</span></button>
@@ -583,7 +584,7 @@ function vDashboard() {
           <td class="num">${(c['Expired'] || 0) ? `<span class="chip crit">${c['Expired']}</span>` : ''}</td></tr>`;
       }).join('')}</tbody></table>
       ${legend([...EXP_ORDER, 'Missing / none', 'Not tracked'], Object.assign({ 'Missing / none': 'var(--none)', 'Not tracked': 'var(--line)' }, allExp))}
-      <p class="note">Field examiner and EMS instructor are not required. They count down for the people who have them.</p>
+      <p class="note">EMS instructor is not required. It counts down for the people who have it. Field examiner and other certs show on each profile under Certifications and expirations.</p>
       <p class="note">Click a segment to see who's in it.</p>
     </section>
     <section class="card"><h2>Required training</h2>
@@ -645,10 +646,10 @@ function vPeople() {
     <label>Show<select data-pf="flag"><option value="">Everyone</option>${Object.entries(FLAGS).map(([k, [l]]) => `<option value="${k}" ${f.flag === k ? 'selected' : ''}>${l}</option>`).join('')}
       ${f.flag && !FLAGS[f.flag] ? `<option value="${esc(f.flag)}" selected>${esc(flagLabel(f.flag))}</option>` : ''}</select></label>
   </div>
-  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Name</th><th>Rank</th><th>Shift</th><th>EMT</th><th>CPR</th><th>Field examiner</th><th class="num">Required done</th></tr></thead><tbody>
+  <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Name</th><th>Rank</th><th>Shift</th><th>EMT</th><th>CPR</th><th class="num">Required done</th></tr></thead><tbody>
   ${shown.map(p => `<tr class="click" data-person="${esc(p['Person ID'])}"><td><b>${esc(p['Display Name'])}</b></td><td>${esc(p.Rank)}</td><td>${esc(p.Shift || '')}</td>
-    <td>${chip(p['EMT Status'])}</td><td>${chip(p['CPR Status'])}</td><td>${chip(p['FE Status'])}</td>
-    <td class="num">${p._reqDone} of ${p._req.length}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No one matches.</td></tr>'}
+    <td>${chip(p['EMT Status'])}</td><td>${chip(p['CPR Status'])}</td>
+    <td class="num">${p._reqDone} of ${p._req.length}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">No one matches.</td></tr>'}
   </tbody></table>${list.length > shown.length ? `<p class="note">Showing the first ${shown.length}. Narrow the search to see more.</p>` : ''}</div>`;
 }
 
@@ -739,7 +740,7 @@ function vCountdown() {
   let rows = D.people.filter(p => (!q || String(p['Display Name']).toLowerCase().includes(q)) && (!f.shift || (p.Shift || '') === f.shift));
   if (f.within !== '') rows = rows.filter(p => { const n = soon(p); return n != null && n <= +f.within; });
   rows.sort((a, b) => { const x = soon(a), y = soon(b); return (x == null) - (y == null) || x - y || String(a['Display Name']).localeCompare(b['Display Name']); });
-  const cell = (d, p, st) => d ? `${countdown(d)}<div class="note" style="margin:3px 0 0">${fd(d)}</div>` : (st === 'FE Status' || st === 'EI Status' ? '<span class="note">Not held</span>' : '<span class="note">No date</span>');
+  const cell = (d, p, st) => d ? `${countdown(d)}<div class="note" style="margin:3px 0 0">${fd(d)}</div>` : (st === 'EI Status' ? '<span class="note">Not held</span>' : '<span class="note">No date</span>');
   const overdue = D.people.filter(p => COUNT_COLS.some(([, d]) => { const n = daysTo(p[d]); return n != null && n < 0; })).length;
   return `
   <div class="head"><div><h1>Expiration countdown</h1><p class="sub">${rows.length} people · ${overdue} with something overdue · soonest first</p></div></div>
@@ -751,7 +752,7 @@ function vCountdown() {
   </div>
   <div class="card" style="padding:6px 12px"><table class="stack"><thead><tr><th>Name</th><th>Next up</th>${COUNT_COLS.map(([l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>
   ${rows.slice(0, 300).map(p => `<tr class="click" data-person="${esc(p['Person ID'])}"><td><b>${esc(p['Display Name'])}</b><div class="note" style="margin:2px 0 0">${esc(p.Rank)}${p.Shift ? ' · ' + esc(p.Shift) : ''}</div></td>
-    <td>${p._next ? esc(p._next[0]) : ''}</td>${COUNT_COLS.map(([, d, st]) => `<td>${cell(p[d], p, st)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="7" class="empty">No one matches.</td></tr>'}
+    <td>${p._next ? esc(p._next[0]) : ''}</td>${COUNT_COLS.map(([, d, st]) => `<td>${cell(p[d], p, st)}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="6" class="empty">No one matches.</td></tr>'}
   </tbody></table></div>`;
 }
 
@@ -891,7 +892,7 @@ function vStats() {
     <div class="kpi"><span>Master firefighters</span><b>${P.filter(p => p['TCFP FF Level'] === 'Master').length}</b><span>TCFP level</span></div>
   </div>
   <div class="grid">
-    ${card('Expiration status', `<table class="status-table"><tbody>${[...CRED_ROWS.slice(0, 3), CRED_ROWS[4]].map(([l, col, miss, extra = []]) => `<tr><td>${l}</td><td style="width:62%">${stacked(count(P, p => p[col] || miss), [...EXP_ORDER, miss, ...extra], Object.assign({ 'Not tracked': 'var(--line)', [miss]: 'var(--none)' }, allExp), 'pick', 'exp:' + l, selOf('exp:' + l))}</td></tr>`).join('')}</tbody></table>${legend(EXP_ORDER, allExp)}${who('exp:') || hint}`)}
+    ${card('Expiration status', `<table class="status-table"><tbody>${CRED_ROWS.filter(r => r[1] !== 'EI Status').map(([l, col, miss, extra = []]) => `<tr><td>${l}</td><td style="width:62%">${stacked(count(P, p => p[col] || miss), [...EXP_ORDER, miss, ...extra], Object.assign({ 'Not tracked': 'var(--line)', [miss]: 'var(--none)' }, allExp), 'pick', 'exp:' + l, selOf('exp:' + l))}</td></tr>`).join('')}</tbody></table>${legend(EXP_ORDER, allExp)}${who('exp:') || hint}`)}
     ${card('Required courses', `<table class="status-table"><tbody>${REQ.map(c => `<tr><td>${c}</td><td style="width:62%">${stacked(count(P.filter(p => p[c]), p => p[c]), [...NEED_ORDER, 'Optional'], NEED_COLOR, 'pick', 'req:' + c, selOf('req:' + c))}</td></tr>`).join('')}</tbody></table>${legend(NEED_ORDER, NEED_COLOR)}${who('req:') || hint}`)}
     ${card('TCFP firefighter level', cb('ff', count(P, keyOf.ff), [...FF_ORDER, '(Not set)']))}
     ${card('TCFP certifications held', cb('cert', certCounts), 'People holding each cert, on TCFP record or self-reported')}
